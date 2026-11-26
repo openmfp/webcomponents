@@ -101,6 +101,14 @@ $inner-corner-radius: calc(
     scrollbar-gutter: stable;
   }
 
+  &--transparent &__content {
+    margin-inline-start: -1rem;
+  }
+
+  &--transparent &__scroll {
+    padding-inline-start: 1rem;
+  }
+
   &--content-scrollable &__scroll {
     overflow: hidden;
     scrollbar-gutter: auto;
