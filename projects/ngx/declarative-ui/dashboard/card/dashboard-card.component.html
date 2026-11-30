@@ -34,10 +34,12 @@
     >
       @if (card().componentTemplate; as template) {
         <mfp-card-template
+          class="dashboard-card-template"
           [actions]="template.actions ?? []"
           [actionsLabel]="i18n.getTranslation(i18nKeys.ACTIONS)"
           [background]="template.background ?? 'solid'"
           [badge]="template.badge"
+          [class.dashboard-card-template--editing]="editMode()"
           [contentScrollable]="template.contentScrollable"
           [header]="template.header !== false"
           [messageStrip]="template.messageStrip"

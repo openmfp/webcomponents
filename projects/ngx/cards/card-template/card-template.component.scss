@@ -86,7 +86,8 @@ $inner-corner-radius: calc(
   &__content {
     flex: 1 1 auto;
     min-height: 0;
-    overflow: hidden;
+    overflow: auto;
+    scrollbar-gutter: stable;
     border-end-start-radius: $inner-corner-radius;
     border-end-end-radius: $inner-corner-radius;
   }
@@ -95,22 +96,19 @@ $inner-corner-radius: calc(
     border-radius: $inner-corner-radius;
   }
 
-  &__scroll {
-    height: 100%;
-    overflow: auto;
-    scrollbar-gutter: stable;
-  }
-
-  &--transparent &__content {
-    margin-inline-start: -1rem;
-  }
-
-  &--transparent &__scroll {
-    padding-inline-start: 1rem;
-  }
-
-  &--content-scrollable &__scroll {
+  &--content-scrollable &__content {
     overflow: hidden;
     scrollbar-gutter: auto;
+  }
+}
+
+:host(.dashboard-card-template:not(.dashboard-card-template--editing))
+  > .mfp-card-template--transparent {
+  border-color: transparent;
+
+  > .mfp-card-template__content {
+    margin-left: -0.5rem;
+    padding-left: 0.5rem;
+    border-radius: 0;
   }
 }
