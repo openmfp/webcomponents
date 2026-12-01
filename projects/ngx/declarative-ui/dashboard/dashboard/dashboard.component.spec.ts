@@ -20,7 +20,6 @@ import type {
   GridStackMoveOpts,
   GridStackNode,
 } from 'gridstack';
-import { GridstackComponent } from 'gridstack/dist/angular';
 import { Utils } from 'gridstack/dist/utils';
 import { axe } from 'vitest-axe';
 
@@ -37,8 +36,6 @@ vi.mock('gridstack/dist/angular', async () => {
   class GridstackComponent {
     readonly options = input<unknown>();
     readonly changeCB = output<unknown>();
-    readonly resizeStartCB = output<unknown>();
-    readonly resizeStopCB = output<unknown>();
 
     gridstackItems = {
       toArray: () => [],
@@ -128,87 +125,51 @@ describe('Dashboard', () => {
         distance: number,
       ): void;
     };
-    const updateScrollResize = vi.fn<typeof utils.updateScrollResize>();
-    let originalUpdateScrollResize = utils.updateScrollResize;
+    const scrollElement = document.documentElement;
+    const scrollBy = vi.fn();
+    let originalScrollBy = scrollElement.scrollBy;
     const fixtures: Fixture[] = [];
 
     beforeEach(() => {
-      TestBed.overrideComponent(GridstackComponent, {
-        set: {
-          selector: 'gridstack',
-          outputs: ['resizeStartCB', 'resizeStopCB'],
-        },
-      });
-      originalUpdateScrollResize = utils.updateScrollResize;
-      updateScrollResize.mockClear();
-      utils.updateScrollResize = updateScrollResize;
+      originalScrollBy = scrollElement.scrollBy;
+      scrollBy.mockClear();
+      scrollElement.scrollBy = scrollBy;
     });
 
     afterEach(() => {
       for (const fixture of fixtures) fixture.destroy();
       fixtures.length = 0;
-      utils.updateScrollResize = originalUpdateScrollResize;
+      scrollElement.scrollBy = originalScrollBy;
     });
 
-    it('suppresses auto-scroll between grid resize outputs and restores the original function', () => {
-      const { fixture } = setup();
-      fixtures.push(fixture);
-      fixture.detectChanges();
-      const grid = fixture.debugElement.query(By.directive(GridstackComponent))
-        .componentInstance as GridstackComponent;
-      const event = new MouseEvent('mousemove');
-      const element = document.createElement('div');
-
-      grid.resizeStartCB.emit({ event, el: element });
-      utils.updateScrollResize(event, element, 20);
-      expect(updateScrollResize).not.toHaveBeenCalled();
-
-      grid.resizeStopCB.emit({ event, el: element });
-      expect(utils.updateScrollResize).toBe(updateScrollResize);
-      utils.updateScrollResize(event, element, 20);
-      expect(updateScrollResize).toHaveBeenCalledExactlyOnceWith(
-        event,
-        element,
-        20,
-      );
-    });
-
-    it('restores auto-scroll when destroyed during an active resize', () => {
-      const { fixture, component } = setup();
-      fixtures.push(fixture);
-      fixture.detectChanges();
-
-      component.onResizeStart();
-      expect(utils.updateScrollResize).not.toBe(updateScrollResize);
-      fixture.destroy();
-      expect(utils.updateScrollResize).toBe(updateScrollResize);
-    });
-
-    it('keeps another dashboard resize active when an inactive dashboard stops or is destroyed', () => {
-      const first = setup();
-      const second = setup();
-      fixtures.push(first.fixture, second.fixture);
-      first.fixture.detectChanges();
-      second.fixture.detectChanges();
-
-      first.component.onResizeStart();
-      first.component.onResizeStop();
-      expect(utils.updateScrollResize).toBe(updateScrollResize);
-
-      second.component.onResizeStart();
-      const suppressedScroll = utils.updateScrollResize;
-      first.component.onResizeStop();
-      first.fixture.destroy();
-      expect(utils.updateScrollResize).toBe(suppressedScroll);
+    it('does not auto-scroll when resizing near a viewport edge', () => {
       utils.updateScrollResize(
-        new MouseEvent('mousemove'),
-        document.createElement('div'),
+        new MouseEvent('mousemove', { clientY: -10 }),
+        scrollElement,
         20,
       );
-      expect(updateScrollResize).not.toHaveBeenCalled();
+      expect(scrollBy).not.toHaveBeenCalled();
+    });
 
-      second.component.onResizeStop();
-      expect(utils.updateScrollResize).toBe(updateScrollResize);
+    it('keeps auto-scroll disabled across dashboard creation and destruction', () => {
+      const disabledScroll = utils.updateScrollResize;
+      const first = setup().fixture;
+      const second = setup().fixture;
+      fixtures.push(first, second);
+      first.detectChanges();
+      second.detectChanges();
+      expect(utils.updateScrollResize).toBe(disabledScroll);
+
+      first.destroy();
+      expect(utils.updateScrollResize).toBe(disabledScroll);
+      second.destroy();
+      expect(utils.updateScrollResize).toBe(disabledScroll);
+      utils.updateScrollResize(
+        new MouseEvent('mousemove', { clientY: -10 }),
+        scrollElement,
+        20,
+      );
+      expect(scrollBy).not.toHaveBeenCalled();
     });
   });
 

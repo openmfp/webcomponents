@@ -115,6 +115,18 @@ type LooseCardConfig = Omit<CardConfig, 'h'> & { h?: number };
   },
 })
 export class Dashboard implements OnInit, OnDestroy {
+  static {
+    // GridStack exposes no resize scroll option; this internal method is omitted from its types.
+    const utils = Utils as typeof Utils & {
+      updateScrollResize(
+        event: MouseEvent,
+        element: HTMLElement,
+        distance: number,
+      ): void;
+    };
+    utils.updateScrollResize = (): void => undefined;
+  }
+
   static registerAngularComponents(componentTypes: Type<unknown>[]): void {
     addComponentToRegistry(componentTypes);
   }
@@ -322,7 +334,6 @@ export class Dashboard implements OnInit, OnDestroy {
   );
   private addCardBtn = viewChild<Button>('editCardsBtn');
   private resizeObserver?: ResizeObserver;
-  private restoreResizeAutoScroll?: () => void;
   private cardsPosition = new Map<
     string,
     GridStackPosition & { size?: CardSize }
@@ -408,30 +419,8 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.onResizeStop();
     this.resizeObserver?.disconnect();
     window.removeEventListener('beforeunload', this.beforeUnloadHandler);
-  }
-
-  onResizeStart(): void {
-    // GridStack exposes no resize scroll option; this internal method is omitted from its types.
-    const utils = Utils as typeof Utils & {
-      updateScrollResize(
-        event: MouseEvent,
-        element: HTMLElement,
-        distance: number,
-      ): void;
-    };
-    const updateScrollResize = utils.updateScrollResize;
-    utils.updateScrollResize = (): void => undefined;
-    this.restoreResizeAutoScroll = () => {
-      utils.updateScrollResize = updateScrollResize;
-    };
-  }
-
-  onResizeStop(): void {
-    this.restoreResizeAutoScroll?.();
-    this.restoreResizeAutoScroll = undefined;
   }
 
   onMenuItemClick(actionId: string, event: Event): void {
