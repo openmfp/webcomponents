@@ -20,6 +20,8 @@ import type {
   GridStackMoveOpts,
   GridStackNode,
 } from 'gridstack';
+import { GridstackComponent } from 'gridstack/dist/angular';
+import { Utils } from 'gridstack/dist/utils';
 import { axe } from 'vitest-axe';
 
 vi.mock('gridstack', () => ({}));
@@ -35,6 +37,8 @@ vi.mock('gridstack/dist/angular', async () => {
   class GridstackComponent {
     readonly options = input<unknown>();
     readonly changeCB = output<unknown>();
+    readonly resizeStartCB = output<unknown>();
+    readonly resizeStopCB = output<unknown>();
 
     gridstackItems = {
       toArray: () => [],
@@ -114,6 +118,98 @@ describe('Dashboard', () => {
     expect(fixture.nativeElement.style.backgroundImage).toContain(
       'https://example.com/bg.png',
     );
+  });
+
+  describe('resize auto-scroll', () => {
+    const utils = Utils as typeof Utils & {
+      updateScrollResize(
+        event: MouseEvent,
+        element: HTMLElement,
+        distance: number,
+      ): void;
+    };
+    const updateScrollResize = vi.fn<typeof utils.updateScrollResize>();
+    let originalUpdateScrollResize = utils.updateScrollResize;
+    const fixtures: Fixture[] = [];
+
+    beforeEach(() => {
+      TestBed.overrideComponent(GridstackComponent, {
+        set: {
+          selector: 'gridstack',
+          outputs: ['resizeStartCB', 'resizeStopCB'],
+        },
+      });
+      originalUpdateScrollResize = utils.updateScrollResize;
+      updateScrollResize.mockClear();
+      utils.updateScrollResize = updateScrollResize;
+    });
+
+    afterEach(() => {
+      for (const fixture of fixtures) fixture.destroy();
+      fixtures.length = 0;
+      utils.updateScrollResize = originalUpdateScrollResize;
+    });
+
+    it('suppresses auto-scroll between grid resize outputs and restores the original function', () => {
+      const { fixture } = setup();
+      fixtures.push(fixture);
+      fixture.detectChanges();
+      const grid = fixture.debugElement.query(By.directive(GridstackComponent))
+        .componentInstance as GridstackComponent;
+      const event = new MouseEvent('mousemove');
+      const element = document.createElement('div');
+
+      grid.resizeStartCB.emit({ event, el: element });
+      utils.updateScrollResize(event, element, 20);
+      expect(updateScrollResize).not.toHaveBeenCalled();
+
+      grid.resizeStopCB.emit({ event, el: element });
+      expect(utils.updateScrollResize).toBe(updateScrollResize);
+      utils.updateScrollResize(event, element, 20);
+      expect(updateScrollResize).toHaveBeenCalledExactlyOnceWith(
+        event,
+        element,
+        20,
+      );
+    });
+
+    it('restores auto-scroll when destroyed during an active resize', () => {
+      const { fixture, component } = setup();
+      fixtures.push(fixture);
+      fixture.detectChanges();
+
+      component.onResizeStart();
+      expect(utils.updateScrollResize).not.toBe(updateScrollResize);
+      fixture.destroy();
+      expect(utils.updateScrollResize).toBe(updateScrollResize);
+    });
+
+    it('keeps another dashboard resize active when an inactive dashboard stops or is destroyed', () => {
+      const first = setup();
+      const second = setup();
+      fixtures.push(first.fixture, second.fixture);
+      first.fixture.detectChanges();
+      second.fixture.detectChanges();
+
+      first.component.onResizeStart();
+      first.component.onResizeStop();
+      expect(utils.updateScrollResize).toBe(updateScrollResize);
+
+      second.component.onResizeStart();
+      const suppressedScroll = utils.updateScrollResize;
+      first.component.onResizeStop();
+      first.fixture.destroy();
+      expect(utils.updateScrollResize).toBe(suppressedScroll);
+      utils.updateScrollResize(
+        new MouseEvent('mousemove'),
+        document.createElement('div'),
+        20,
+      );
+      expect(updateScrollResize).not.toHaveBeenCalled();
+
+      second.component.onResizeStop();
+      expect(utils.updateScrollResize).toBe(updateScrollResize);
+    });
   });
 
   it('renders dashboard metadata, sections and loose cards from the provided inputs', () => {
