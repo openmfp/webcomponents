@@ -7,7 +7,12 @@ import { DashboardCard } from '../card/dashboard-card.component';
 import { resetDashboardCardRegistry } from '../card/utils/dashboard-card-registry';
 import { DASHBOARD_CARD_DRAG_ORIGIN_CLASS } from '../constants';
 import { EN_DEFAULTS } from '../i18n';
-import { CardConfig, CardSize, SectionConfig } from '../models';
+import {
+  CardConfig,
+  CardSize,
+  DashboardConfig,
+  SectionConfig,
+} from '../models';
 import { Dashboard } from './dashboard.component';
 import { CARD_ARIA_KEYSHORTCUTS } from './engines/keyboard/keyboard.types';
 import { ZflowGridStackEngine } from './engines/zflow/z-flow-engine';
@@ -20,7 +25,7 @@ import type {
   GridStackMoveOpts,
   GridStackNode,
 } from 'gridstack';
-import { Utils } from 'gridstack/dist/utils';
+import type { GridStack } from 'gridstack/dist/gridstack';
 import { axe } from 'vitest-axe';
 
 vi.mock('gridstack', () => ({}));
@@ -118,17 +123,11 @@ describe('Dashboard', () => {
   });
 
   describe('resize auto-scroll', () => {
-    const utils = Utils as typeof Utils & {
-      updateScrollResize(
-        event: MouseEvent,
-        element: HTMLElement,
-        distance: number,
-      ): void;
-    };
     const scrollElement = document.documentElement;
     const scrollBy = vi.fn();
     let originalScrollBy = scrollElement.scrollBy;
     const fixtures: Fixture[] = [];
+    const grids: GridStack[] = [];
 
     beforeEach(() => {
       originalScrollBy = scrollElement.scrollBy;
@@ -137,39 +136,78 @@ describe('Dashboard', () => {
     });
 
     afterEach(() => {
+      for (const grid of grids) grid.destroy(false);
+      grids.length = 0;
       for (const fixture of fixtures) fixture.destroy();
       fixtures.length = 0;
       scrollElement.scrollBy = originalScrollBy;
     });
 
-    it('does not auto-scroll when resizing near a viewport edge', () => {
-      utils.updateScrollResize(
-        new MouseEvent('mousemove', { clientY: -10 }),
-        scrollElement,
-        20,
+    async function resizeDashboard(config: DashboardConfig): Promise<number> {
+      const { GridStack } = await vi.importActual<
+        typeof import('gridstack/dist/gridstack')
+      >('gridstack/dist/gridstack');
+      const { fixture, component } = setup();
+      fixtures.push(fixture);
+      fixture.componentRef.setInput('config', config);
+      fixture.detectChanges();
+      const host = fixture.debugElement.query(
+        By.css('[data-testid="dashboard-grid"]'),
+      ).nativeElement as HTMLElement;
+      const options = component['gridOptions']();
+      const cellHeight = Number(options.cellHeight);
+      const grid = GridStack.init(options, host);
+      if (!grid) throw new Error('GridStack initialization failed');
+      grids.push(grid);
+      const element = grid.addWidget({
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 1,
+        ...(config.zFlow ? { minH: 1, maxH: 1 } : {}),
+      });
+      const node = grid.engine.nodes[0];
+      grid.engine.beginUpdate(node);
+      const event = new MouseEvent('resize', { clientY: -10 });
+      Object.defineProperty(event, 'target', { value: element });
+      const height = config.zFlow ? 1 : 2;
+
+      (
+        grid as unknown as {
+          _dragOrResize: (...args: unknown[]) => void;
+        }
+      )._dragOrResize(
+        element,
+        event,
+        {
+          position: { left: 0, top: 0 },
+          size: { width: 160, height: height * cellHeight },
+        },
+        node,
+        80,
+        cellHeight,
       );
+      grid.engine.endUpdate();
+      expect(node.w).toBe(2);
+      expect(node.h).toBe(height);
+      return cellHeight;
+    }
+
+    it('suppresses auto-scroll for the fixed-height zFlow resize path', async () => {
+      expect(
+        await resizeDashboard({
+          zFlow: { cardHeight: 40, defaultCardSize: 'm' },
+        }),
+      ).toBe(400);
       expect(scrollBy).not.toHaveBeenCalled();
     });
 
-    it('keeps auto-scroll disabled across dashboard creation and destruction', () => {
-      const disabledScroll = utils.updateScrollResize;
-      const first = setup().fixture;
-      const second = setup().fixture;
-      fixtures.push(first, second);
-      first.detectChanges();
-      second.detectChanges();
-      expect(utils.updateScrollResize).toBe(disabledScroll);
-
-      first.destroy();
-      expect(utils.updateScrollResize).toBe(disabledScroll);
-      second.destroy();
-      expect(utils.updateScrollResize).toBe(disabledScroll);
-      utils.updateScrollResize(
-        new MouseEvent('mousemove', { clientY: -10 }),
-        scrollElement,
-        20,
-      );
-      expect(scrollBy).not.toHaveBeenCalled();
+    it('preserves auto-scroll for the default engine resize path', async () => {
+      expect(await resizeDashboard({})).toBe(10);
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+        behavior: 'smooth',
+        top: -20,
+      });
     });
   });
 
