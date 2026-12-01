@@ -79,6 +79,7 @@ import {
   GridstackComponent,
   GridstackItemComponent,
 } from 'gridstack/dist/angular';
+import { Utils } from 'gridstack/dist/utils';
 
 document.body.classList.add('ui5-content-density-compact');
 
@@ -321,6 +322,7 @@ export class Dashboard implements OnInit, OnDestroy {
   );
   private addCardBtn = viewChild<Button>('editCardsBtn');
   private resizeObserver?: ResizeObserver;
+  private restoreResizeAutoScroll?: () => void;
   private cardsPosition = new Map<
     string,
     GridStackPosition & { size?: CardSize }
@@ -406,8 +408,30 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.onResizeStop();
     this.resizeObserver?.disconnect();
     window.removeEventListener('beforeunload', this.beforeUnloadHandler);
+  }
+
+  onResizeStart(): void {
+    // GridStack exposes no resize scroll option; this internal method is omitted from its types.
+    const utils = Utils as typeof Utils & {
+      updateScrollResize(
+        event: MouseEvent,
+        element: HTMLElement,
+        distance: number,
+      ): void;
+    };
+    const updateScrollResize = utils.updateScrollResize;
+    utils.updateScrollResize = (): void => undefined;
+    this.restoreResizeAutoScroll = () => {
+      utils.updateScrollResize = updateScrollResize;
+    };
+  }
+
+  onResizeStop(): void {
+    this.restoreResizeAutoScroll?.();
+    this.restoreResizeAutoScroll = undefined;
   }
 
   onMenuItemClick(actionId: string, event: Event): void {
