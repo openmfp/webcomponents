@@ -7,7 +7,12 @@ import { DashboardCard } from '../card/dashboard-card.component';
 import { resetDashboardCardRegistry } from '../card/utils/dashboard-card-registry';
 import { DASHBOARD_CARD_DRAG_ORIGIN_CLASS } from '../constants';
 import { EN_DEFAULTS } from '../i18n';
-import { CardConfig, CardSize, SectionConfig } from '../models';
+import {
+  CardConfig,
+  CardSize,
+  DashboardConfig,
+  SectionConfig,
+} from '../models';
 import { Dashboard } from './dashboard.component';
 import { CARD_ARIA_KEYSHORTCUTS } from './engines/keyboard/keyboard.types';
 import { ZflowGridStackEngine } from './engines/zflow/z-flow-engine';
@@ -20,6 +25,7 @@ import type {
   GridStackMoveOpts,
   GridStackNode,
 } from 'gridstack';
+import type { GridStack } from 'gridstack/dist/gridstack';
 import { axe } from 'vitest-axe';
 
 vi.mock('gridstack', () => ({}));
@@ -114,6 +120,98 @@ describe('Dashboard', () => {
     expect(fixture.nativeElement.style.backgroundImage).toContain(
       'https://example.com/bg.png',
     );
+  });
+
+  describe('resize auto-scroll', () => {
+    const scrollElement = document.documentElement;
+    const scrollBy = vi.fn();
+    let originalScrollBy = scrollElement.scrollBy;
+    const fixtures: Fixture[] = [];
+    const grids: GridStack[] = [];
+
+    beforeEach(() => {
+      originalScrollBy = scrollElement.scrollBy;
+      scrollBy.mockClear();
+      scrollElement.scrollBy = scrollBy;
+    });
+
+    afterEach(() => {
+      for (const grid of grids) grid.destroy(false);
+      grids.length = 0;
+      for (const fixture of fixtures) fixture.destroy();
+      fixtures.length = 0;
+      scrollElement.scrollBy = originalScrollBy;
+    });
+
+    async function resizeDashboard(config: DashboardConfig): Promise<number> {
+      const { GridStack } = await vi.importActual<
+        typeof import('gridstack/dist/gridstack')
+      >('gridstack/dist/gridstack');
+      const { fixture, component } = setup();
+      fixtures.push(fixture);
+      fixture.componentRef.setInput('config', config);
+      fixture.detectChanges();
+      const host = fixture.debugElement.query(
+        By.css('[data-testid="dashboard-grid"]'),
+      ).nativeElement as HTMLElement;
+      const options = component['gridOptions']();
+      const cellHeight = Number(options.cellHeight);
+      const grid = GridStack.init(options, host);
+      if (!grid) throw new Error('GridStack initialization failed');
+      grids.push(grid);
+      const element = grid.addWidget({
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 1,
+        ...(config.zFlow ? { minH: 1, maxH: 1 } : {}),
+      });
+      const node = grid.engine.nodes[0];
+      grid.engine.beginUpdate(node);
+      const event = new MouseEvent('resize', { clientY: -10 });
+      Object.defineProperties(event, {
+        target: { value: element },
+        resizeDir: { value: 'se' },
+      });
+      const height = config.zFlow ? 1 : 2;
+
+      (
+        grid as unknown as {
+          _dragOrResize: (...args: unknown[]) => void;
+        }
+      )._dragOrResize(
+        element,
+        event,
+        {
+          position: { left: 0, top: 0 },
+          size: { width: 160, height: height * cellHeight },
+        },
+        node,
+        80,
+        cellHeight,
+      );
+      grid.engine.endUpdate();
+      expect(node.w).toBe(2);
+      expect(node.h).toBe(height);
+      return cellHeight;
+    }
+
+    it('suppresses auto-scroll for the fixed-height zFlow resize path', async () => {
+      expect(
+        await resizeDashboard({
+          zFlow: { cardHeight: 40, defaultCardSize: 'm' },
+        }),
+      ).toBe(400);
+      expect(scrollBy).not.toHaveBeenCalled();
+    });
+
+    it('preserves auto-scroll for the default engine resize path', async () => {
+      expect(await resizeDashboard({})).toBe(10);
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+        behavior: 'smooth',
+        top: -20,
+      });
+    });
   });
 
   it('renders dashboard metadata, sections and loose cards from the provided inputs', () => {

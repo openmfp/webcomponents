@@ -79,6 +79,7 @@ import {
   GridstackComponent,
   GridstackItemComponent,
 } from 'gridstack/dist/angular';
+import { Utils } from 'gridstack/dist/utils';
 
 document.body.classList.add('ui5-content-density-compact');
 
@@ -114,6 +115,30 @@ type LooseCardConfig = Omit<CardConfig, 'h'> & { h?: number };
   },
 })
 export class Dashboard implements OnInit, OnDestroy {
+  static {
+    // GridStack exposes no resize scroll option; this internal method is omitted from its types.
+    const utils = Utils as typeof Utils & {
+      updateScrollResize?(
+        event: MouseEvent,
+        element: HTMLElement,
+        distance: number,
+      ): void;
+    };
+    const updateScrollResize = utils.updateScrollResize;
+    if (typeof updateScrollResize === 'function') {
+      utils.updateScrollResize = (event, element, distance): void => {
+        const engine = (element as GridItemHTMLElement).gridstackNode?.grid
+          ?.engine;
+        if (engine instanceof ZflowGridStackEngine) return;
+        updateScrollResize(event, element, distance);
+      };
+    } else {
+      console.warn(
+        'GridStack.Utils.updateScrollResize is unavailable. The zFlow resize scroll patch could not be applied.',
+      );
+    }
+  }
+
   static registerAngularComponents(componentTypes: Type<unknown>[]): void {
     addComponentToRegistry(componentTypes);
   }
