@@ -169,7 +169,10 @@ describe('Dashboard', () => {
       const node = grid.engine.nodes[0];
       grid.engine.beginUpdate(node);
       const event = new MouseEvent('resize', { clientY: -10 });
-      Object.defineProperty(event, 'target', { value: element });
+      Object.defineProperties(event, {
+        target: { value: element },
+        resizeDir: { value: 'se' },
+      });
       const height = config.zFlow ? 1 : 2;
 
       (
