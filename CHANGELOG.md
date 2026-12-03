@@ -9,6 +9,19 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [2.3.1] - 2026-12-03
+
+### Features
+
+- Reworked paddings for section and header (#430)
+
+### Bug Fixes
+
+- Resize page scroll (#436)
+- Cut off bug (#434)
+- Add explicit CODEOWNERS rule for CI workflow files (#433)
+- _(deps)_ Update dependency gridstack to v14.1.1 (#428)
+
 ## [2.3.0] - 2026-11-19
 
 ### Features
