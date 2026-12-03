@@ -173,6 +173,7 @@ ui5-table-header-row {
 
     &:disabled {
       color: var(--sapLinkColor, #0070f2);
+      background: var(--sapContent_ContrastTextColor, #fff);
     }
   }
 
