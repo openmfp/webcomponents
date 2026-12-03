@@ -88,11 +88,29 @@ ui5-table-header-row {
   gap: 0.5rem;
   box-sizing: border-box;
   padding: 0 1rem;
-  min-height: var(--mfp_tableCardBarHeight, 3.75rem);
+  min-height: var(--mfp_tableCardBarHeight, 2.75rem);
   border-top: 1px solid var(--sapList_HeaderBorderColor);
 
   &[hidden] {
     display: none;
+  }
+
+  &__label {
+    color: var(--sapContent_LabelColor);
+    font-size: var(--sapFontSize);
+  }
+
+  &__select {
+    width: 5rem;
+  }
+
+  &__total-count {
+    color: var(--sapContent_LabelColor);
+    font-size: var(--sapFontSize);
+  }
+
+  &__loaded-count {
+    font-size: var(--sapFontSize);
   }
 
   &__side {
@@ -146,10 +164,20 @@ ui5-table-header-row {
     font-weight: bold;
   }
 
-  &__page--active {
-    border: 1px solid var(--sapField_BorderColor, #89919a);
+  &__page {
+    box-sizing: border-box;
+    width: 2rem;
+    height: 1.625rem;
+    border-radius: 0.5rem;
     font-weight: bold;
-    color: var(--sapTextColor);
+
+    &:disabled {
+      color: var(--sapLinkColor, #0070f2);
+    }
+  }
+
+  &__page--active {
+    border: 1px solid var(--sapLinkColor, #0070f2);
     cursor: default;
   }
 

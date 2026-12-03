@@ -199,18 +199,13 @@
     class="pagination-footer"
     [hidden]="error() || (loading() && resources().length === 0)"
   >
-    <div
-      class="pagination-footer__side"
-      style="display: flex; align-items: center; gap: 0.5rem"
-    >
-      <span
-        style="color: var(--sapTextColor); font-size: var(--sapFontSmallSize)"
-      >
+    <div class="pagination-footer__side">
+      <span class="pagination-footer__label">
         {{ isPagerMode() ? itemsPerPageLabel() : 'Items per load:' }}
       </span>
       <ui5-select
+        class="pagination-footer__select"
         data-testid="generic-table-pagination-select"
-        style="width: 5rem"
         [accessibleName]="isPagerMode() ? 'Items per page' : 'Items per load'"
         [disabled]="loading()"
         [value]="paginationLimit().toString()"
@@ -225,68 +220,67 @@
     </div>
 
     @if (isPagerMode()) {
-      <div class="pager" data-testid="generic-table-pager">
-        <ui5-button
-          accessibleName="First page"
-          class="pager__first-last"
-          data-testid="generic-table-pager-first"
-          design="Transparent"
-          icon="close-command-field"
-          [disabled]="loading() || !canPrev()"
-          (click)="firstPage()"
-        />
-        <ui5-button
-          accessibleName="Previous page"
-          data-testid="generic-table-pager-prev"
-          design="Transparent"
-          icon="navigation-left-arrow"
-          [disabled]="loading() || !canPrev()"
-          (click)="prevPage()"
-        />
+      @if (totalPages() > 1) {
+        <div class="pager" data-testid="generic-table-pager">
+          <ui5-button
+            accessibleName="First page"
+            class="pager__first-last"
+            data-testid="generic-table-pager-first"
+            design="Transparent"
+            icon="close-command-field"
+            [disabled]="loading() || !canPrev()"
+            (click)="firstPage()"
+          />
+          <ui5-button
+            accessibleName="Previous page"
+            data-testid="generic-table-pager-prev"
+            design="Transparent"
+            icon="navigation-left-arrow"
+            [disabled]="loading() || !canPrev()"
+            (click)="prevPage()"
+          />
 
-        @for (btn of pageButtons(); track $index) {
-          @if (btn === 'ellipsis') {
-            <span class="pager__ellipsis pager__pages-full">…</span>
-          } @else {
-            <button
-              class="pager__page"
-              [attr.data-testid]="'generic-table-pager-page-' + btn"
-              [class.pager__page--active]="btn === currentPage()"
-              [class.pager__pages-full]="btn !== currentPage()"
-              [disabled]="loading() || btn === currentPage()"
-              (click)="goToPage(btn)"
-            >
-              {{ btn }}
-            </button>
+          @for (btn of pageButtons(); track $index) {
+            @if (btn === 'ellipsis') {
+              <span class="pager__ellipsis pager__pages-full">…</span>
+            } @else {
+              <button
+                class="pager__page"
+                [attr.data-testid]="'generic-table-pager-page-' + btn"
+                [class.pager__page--active]="btn === currentPage()"
+                [class.pager__pages-full]="btn !== currentPage()"
+                [disabled]="loading() || btn === currentPage()"
+                (click)="goToPage(btn)"
+              >
+                {{ btn }}
+              </button>
+            }
           }
-        }
 
-        <ui5-button
-          accessibleName="Next page"
-          data-testid="generic-table-pager-next"
-          design="Transparent"
-          icon="navigation-right-arrow"
-          [disabled]="loading() || !canNext()"
-          (click)="nextPage()"
-        />
-        <ui5-button
-          accessibleName="Last page"
-          class="pager__first-last"
-          data-testid="generic-table-pager-last"
-          design="Transparent"
-          icon="open-command-field"
-          [disabled]="loading() || !canNext()"
-          (click)="lastPage()"
-        />
-      </div>
+          <ui5-button
+            accessibleName="Next page"
+            data-testid="generic-table-pager-next"
+            design="Transparent"
+            icon="navigation-right-arrow"
+            [disabled]="loading() || !canNext()"
+            (click)="nextPage()"
+          />
+          <ui5-button
+            accessibleName="Last page"
+            class="pager__first-last"
+            data-testid="generic-table-pager-last"
+            design="Transparent"
+            icon="open-command-field"
+            [disabled]="loading() || !canNext()"
+            (click)="lastPage()"
+          />
+        </div>
+      }
       <div class="pagination-footer__side pagination-footer__side--end">
         @if (knowsTotal()) {
           <span
+            class="pagination-footer__total-count"
             data-testid="generic-table-item-count"
-            style="
-              color: var(--sapTextColor);
-              font-size: var(--sapFontSmallSize);
-            "
           >
             {{ totalItemsCount() }} {{ totalItemsLabel() }}
           </span>
@@ -294,11 +288,9 @@
       </div>
     } @else {
       <div class="pagination-footer__side pagination-footer__side--end">
-        <span
-          style="color: var(--sapTextColor); font-size: var(--sapFontSmallSize)"
-        >
+        <span class="pagination-footer__label">
           Items loaded:
-          <b style="font-size: var(--sapFontSize)">{{
+          <b class="pagination-footer__loaded-count">{{
             totalItemsCount() !== undefined
               ? resources().length + ' / ' + totalItemsCount()
               : resources().length
