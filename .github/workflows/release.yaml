@@ -39,7 +39,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: '838464' # OpenMFP Publisher
+          client-id: 'Iv1.d67d1446e5fb3d42' # OpenMFP Publisher
           private-key: ${{ secrets.OPENMFP_PUBLISHER_PRIVATE_KEY }}
 
       - name: Checkout
@@ -48,7 +48,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.ref_name }}
           token: ${{ steps.app-token.outputs.token }}
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Determine baseline tag
         id: baseline
@@ -188,11 +188,15 @@ jobs:
       - name: Commit, tag and push
         if: ${{ steps.version.outputs.version != '' && !inputs.dry-run }}
         env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          git config user.name 'openmfp-publisher[bot]'
-          git config user.email '161036683+openmfp-publisher[bot]@users.noreply.github.com'
+          gh auth setup-git
+          APP_USER_ID=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_USER_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
           git add CHANGELOG.md package.json package-lock.json projects/ngx/package.json
           git commit -m "[no ci] Release ${VERSION}"
           git tag "${VERSION}"

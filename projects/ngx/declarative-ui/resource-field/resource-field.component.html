@@ -65,8 +65,7 @@
           [icon]="buttonSettings?.icon"
           [tooltip]="buttonSettings?.tooltip"
           (click)="buttonClicked($event)"
-          >{{ buttonSettings?.text }}</ui5-button
-        >&nbsp;
+          >{{ buttonSettings?.text }}</ui5-button>&nbsp;
       } @else if (displayType === 'tag') {
         <mfp-tag-list-value
           [tagSettings]="uiSettings()?.tagSettings"
