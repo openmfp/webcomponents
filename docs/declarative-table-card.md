@@ -658,7 +658,7 @@ mfp-declarative-table-card {
 }
 ```
 
-The variable is declared on the card's root and inherits into the table's shadow tree, so a `DeclarativeTable` used **without** a card falls back to the same `3.75rem` and still matches.
+The variable is declared on the card's root and inherits into the table's shadow tree. A `DeclarativeTable` used **without** a card falls back to `2.75rem` (44 px) unless the variable is set on or above it.
 
 The footer's top border uses `--sapList_HeaderBorderColor` — the same token as the table's own column-header rules — rather than the lighter `--sapList_BorderColor` used for row separators, so the bar reads as chrome rather than as one more row. The footer is `box-sizing: border-box`, so that border is included in the 60 px rather than added to it.
 

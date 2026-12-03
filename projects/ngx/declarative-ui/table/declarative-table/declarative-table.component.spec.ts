@@ -898,6 +898,8 @@ describe('DeclarativeTable', () => {
     it('renders the pager only in pager mode', () => {
       const { fixture } = pagerSetup();
       expect(el(fixture, 'generic-table-pager')).not.toBeNull();
+      expect(el(fixture, 'generic-table-pager-first')).not.toBeNull();
+      expect(el(fixture, 'generic-table-pager-last')).not.toBeNull();
 
       const { fixture: grow } = setup({
         columns: [{ property: 'name' }],
@@ -912,6 +914,43 @@ describe('DeclarativeTable', () => {
         paginationLimit: 5,
       });
       expect(component.totalPages()).toBe(3);
+    });
+
+    it.each([0, 1, 5])(
+      'hides navigation for %i known results while retaining the footer controls',
+      (totalItemsCount) => {
+        const { fixture } = pagerSetup({
+          resources: totalItemsCount === 0 ? [] : [{ id: '1' }],
+          totalItemsCount,
+        });
+
+        expect(el(fixture, 'generic-table-pager')).toBeNull();
+        expect(el(fixture, 'generic-table-pagination-select')).not.toBeNull();
+        expect(
+          el(fixture, 'generic-table-item-count')?.textContent?.trim(),
+        ).toBe(`${totalItemsCount} Results`);
+      },
+    );
+
+    it('updates navigation when the total and page limit cross the one-page boundary', () => {
+      const { fixture } = pagerSetup({ totalItemsCount: 5 });
+      expect(el(fixture, 'generic-table-pager')).toBeNull();
+
+      fixture.componentRef.setInput('totalItemsCount', 12);
+      fixture.detectChanges();
+
+      expect(el(fixture, 'generic-table-pager')).not.toBeNull();
+      expect(root(fixture).querySelectorAll('.pager__page').length).toBe(3);
+      expect(
+        el(fixture, 'generic-table-pager-page-1')?.classList.contains(
+          'pager__page--active',
+        ),
+      ).toBe(true);
+
+      fixture.componentRef.setInput('paginationLimit', 20);
+      fixture.detectChanges();
+
+      expect(el(fixture, 'generic-table-pager')).toBeNull();
     });
 
     it('shows the current page as an active page button', () => {
@@ -929,6 +968,20 @@ describe('DeclarativeTable', () => {
       expect(activePage).not.toBeNull();
       expect(activePage.disabled).toBe(true);
       expect(activePage.classList.contains('pager__page--active')).toBe(true);
+
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      for (const page of root(fixture).querySelectorAll<HTMLButtonElement>(
+        '.pager__page',
+      )) {
+        expect(page.disabled).toBe(true);
+      }
+      expect(activePage.classList.contains('pager__page--active')).toBe(true);
+      expect(
+        (root(fixture).querySelector('.pagination-footer') as HTMLElement)
+          .hidden,
+      ).toBe(false);
     });
 
     it('disables previous on the first page', () => {
@@ -998,19 +1051,16 @@ describe('DeclarativeTable', () => {
       expect(emitted).toEqual([3]);
     });
 
-    it('disables all arrows when there are no results', () => {
+    it('hides all arrows and prevents navigation when there are no results', () => {
       const { fixture, component } = pagerSetup({
         resources: [],
         totalItemsCount: 0,
         currentPage: 1,
       });
 
-      const ids = ['prev', 'next'];
+      const ids = ['first', 'prev', 'next', 'last'];
       for (const id of ids) {
-        const btn = el(fixture, `generic-table-pager-${id}`) as HTMLElement & {
-          disabled: boolean;
-        };
-        expect(btn.disabled).toBe(true);
+        expect(el(fixture, `generic-table-pager-${id}`)).toBeNull();
       }
       expect(component.canPrev()).toBe(false);
       expect(component.canNext()).toBe(false);
@@ -1048,26 +1098,14 @@ describe('DeclarativeTable', () => {
           ...overrides,
         });
 
-      it('shows the current page as an active page button when totalItemsCount is undefined', () => {
-        // When totalItemsCount is unknown, totalPages defaults to 1.
-        // The pager renders page 1 as the only button. Page navigation
-        // still works via canPrev/canNext based on currentPage and hasMore.
-        const { fixture, component } = cursorSetup();
-        // page-1 button is rendered and active (totalPages=1)
-        const page1 = el(
-          fixture,
-          'generic-table-pager-page-1',
-        ) as HTMLElement & { disabled: boolean };
-        expect(page1).not.toBeNull();
-        // prev is enabled since currentPage=2 > 1
-        expect(component.canPrev()).toBe(true);
-      });
-
-      it('always renders first and last buttons (visibility controlled by CSS)', () => {
-        const { fixture } = cursorSetup();
-        expect(el(fixture, 'generic-table-pager-first')).not.toBeNull();
-        expect(el(fixture, 'generic-table-pager-last')).not.toBeNull();
-      });
+      it.each([false, true])(
+        'hides navigation when the total is unknown and hasMore is %s',
+        (hasMore) => {
+          const { fixture } = cursorSetup({ hasMore });
+          expect(el(fixture, 'generic-table-pager')).toBeNull();
+          expect(el(fixture, 'generic-table-pagination-select')).not.toBeNull();
+        },
+      );
 
       it('hides the item count panel when totalItemsCount is undefined', () => {
         const { fixture } = cursorSetup();
