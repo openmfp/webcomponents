@@ -58,7 +58,7 @@
     "@angular/compiler-cli": "22.2.4",
     "@angular/platform-browser-dynamic": "22.2.4",
     "@compodoc/compodoc": "2.0.0",
-    "@openmfp/config-prettier": "0.9.4",
+    "@openmfp/config-prettier": "0.9.5",
     "@openmfp/eslint-config-typescript": "0.7.17",
     "@playwright/test": "1.65.1",
     "@storybook/addon-a11y": "10.6.6",
