@@ -9,6 +9,12 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [2.3.2] - 2026-12-04
+
+### Features
+
+- Update pager pagination (#440)
+
 ## [2.3.1] - 2026-12-03
 
 ### Features
