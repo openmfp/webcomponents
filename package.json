@@ -86,7 +86,7 @@
       "angular-eslint": "^22.1.0"
     },
     "@storybook/builder-webpack5": {
-      "webpack-dev-middleware": "7.4.6"
+      "webpack-dev-middleware": "8.6.3"
     },
     "handlebars": "^4.7.10",
     "http-proxy-middleware": "4.2.2",
