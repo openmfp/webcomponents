@@ -177,13 +177,31 @@ mfp-wc-dashboard {
   min-height: 60vh;
 }
 
-// Empty state — shown when the dashboard holds no sections and no cards.
-.mfp-dashboard__empty {
+// Empty state — shown when no card from the catalogue is selected.
+.mfp-dashboard:has(.mfp-dashboard__empty) {
   display: flex;
   flex-direction: column;
+
+  .mfp-dashboard__busy {
+    display: grid;
+    flex: 1;
+  }
+
+  .mfp-dashboard__busy-content {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+}
+
+.mfp-dashboard__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  padding: 2rem 1rem 4rem;
+  padding: 2rem 1rem;
   text-align: center;
 }
 
@@ -218,6 +236,10 @@ mfp-wc-dashboard {
   color: var(--sapContent_LabelColor);
   font-family: var(--sapFontFamily);
   font-size: var(--sapFontSize, 14px);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 }
 
 .mfp-dashboard__edit-bar {

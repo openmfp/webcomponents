@@ -304,7 +304,10 @@ export class Dashboard implements OnInit, OnDestroy {
     return loose.map((c) => this.toZFlowCard(c, zFlow, columns));
   });
 
-  protected isEmpty = computed(() => this.looseCards().length === 0);
+  protected isEmpty = computed(() => {
+    const addedIds = this.addedCardsIds();
+    return !this.availableCards().some((card) => addedIds.has(card.id));
+  });
   protected isDashboardEditable = computed(() => this.config().editable);
 
   private cellHeight = computed(() => {

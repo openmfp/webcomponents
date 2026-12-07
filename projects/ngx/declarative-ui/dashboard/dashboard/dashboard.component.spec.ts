@@ -1,6 +1,10 @@
 import { DataFetchList } from '../../data-fetch-list';
 import { DataFetchTable } from '../../data-fetch-table';
-import { MfpCardsShowcase } from '../../stories/dashboard.stories';
+import {
+  EmptyState,
+  EmptyStateWithSections,
+  MfpCardsShowcase,
+} from '../../stories/dashboard.stories';
 import subaccounts from '../../stories/data-fetch-list.fixture.json';
 import { DeclarativeTableCard } from '../../table-card/declarative-table-card.component';
 import { DashboardCard } from '../card/dashboard-card.component';
@@ -17,6 +21,7 @@ import { Dashboard } from './dashboard.component';
 import { CARD_ARIA_KEYSHORTCUTS } from './engines/keyboard/keyboard.types';
 import { ZflowGridStackEngine } from './engines/zflow/z-flow-engine';
 import type { ZFlowGridStackNode } from './engines/zflow/z-flow.helpers';
+import { Component, EnvironmentInjector, createComponent } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BusyIndicator } from '@fundamental-ngx/ui5-webcomponents/busy-indicator';
@@ -64,6 +69,13 @@ vi.mock('gridstack/dist/angular', async () => {
 
 type Fixture = ComponentFixture<Dashboard>;
 
+@Component({
+  selector: 'mfp-empty-state-story-host',
+  standalone: true,
+  template: '',
+})
+class EmptyStateStoryHost {}
+
 function setup(): { fixture: Fixture; component: Dashboard } {
   const fixture = TestBed.createComponent(Dashboard);
   const component = fixture.componentInstance;
@@ -103,7 +115,7 @@ describe('Dashboard', () => {
   beforeEach(async () => {
     resetDashboardCardRegistry();
     await TestBed.configureTestingModule({
-      imports: [Dashboard],
+      imports: [Dashboard, EmptyStateStoryHost],
     }).compileComponents();
   });
 
@@ -2706,6 +2718,51 @@ describe('Dashboard', () => {
   });
 
   describe('empty state', () => {
+    it.each([
+      {
+        name: 'EmptyState',
+        story: EmptyState,
+        template: '<span>Story content</span>',
+      },
+      {
+        name: 'EmptyStateWithSections',
+        story: EmptyStateWithSections,
+        template: undefined,
+      },
+    ])(
+      '$name story wraps rendered or projected content',
+      ({ story, template }) => {
+        const decorator = Array.isArray(story.decorators)
+          ? story.decorators[0]
+          : story.decorators;
+        if (!decorator)
+          throw new Error('Empty-state story decorator is missing');
+        const result = decorator(
+          () => ({ template }),
+          {} as Parameters<typeof decorator>[1],
+        );
+        TestBed.overrideComponent(EmptyStateStoryHost, {
+          set: { template: result.template ?? '' },
+        });
+        const content = document.createElement('span');
+        content.textContent = 'Story content';
+        const component = createComponent(EmptyStateStoryHost, {
+          environmentInjector: TestBed.inject(EnvironmentInjector),
+          projectableNodes: [[content]],
+        });
+
+        try {
+          component.changeDetectorRef.detectChanges();
+          const wrapper: HTMLElement =
+            component.location.nativeElement.firstElementChild;
+          expect(wrapper.children).toHaveLength(1);
+          expect(wrapper.firstElementChild?.textContent).toBe('Story content');
+        } finally {
+          component.destroy();
+        }
+      },
+    );
+
     function emptyState(fixture: Fixture): Element | null {
       return root(fixture).querySelector(
         '[data-testid="dashboard-empty-state"]',
@@ -2768,7 +2825,7 @@ describe('Dashboard', () => {
       expect(emptyState(fixture)).toBeNull();
     });
 
-    it('keeps the empty state below a populated section, because section cards are not part of the loose grid', () => {
+    it('shows the empty state only when no catalogue card is selected, including section cards', () => {
       const { fixture, component } = setup();
 
       fixture.componentRef.setInput('config', { editable: true });
@@ -2789,13 +2846,17 @@ describe('Dashboard', () => {
       ).not.toBeNull();
       expect(emptyState(fixture)).not.toBeNull();
 
-      // Only a card outside any section fills the grid the empty state covers.
       component.cards.update((cards) => [
         ...cards,
-        { id: 'loose-1', component: 'mfp-c' },
+        { id: 'loose-1', component: 'mfp-c', sectionId: 'recent' },
       ]);
       fixture.detectChanges();
+      expect(component['looseCards']()).toEqual([]);
       expect(emptyState(fixture)).toBeNull();
+
+      component.onCardsEdited({ added: [], removed: ['loose-1'] });
+      fixture.detectChanges();
+      expect(emptyState(fixture)).not.toBeNull();
     });
 
     it('enters edit mode and opens the Edit Cards dialog from the Edit Home button', () => {

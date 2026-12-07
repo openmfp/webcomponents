@@ -627,7 +627,7 @@ A dashboard whose cards are still being fetched has nothing useful to show: the 
 While `loading` is `true`:
 
 - the **entire dashboard body** — topbar, sections and the card grid — is wrapped in a `ui5-busy-indicator`, so the page shows one spinner rather than a spinner per card, and the chrome behind it is inert;
-- the [empty state](#empty-state) is **suppressed**, because a home that has not finished loading must not claim to be empty. It reappears the moment `loading` clears, if the loose-card grid is still empty.
+- the [empty state](#empty-state) is **suppressed**, because a home that has not finished loading must not claim to be empty. It reappears the moment `loading` clears, if no card from `availableCards` is selected.
 
 `loading` is entirely consumer-driven — the dashboard never sets it. Bind it to whatever represents your fetch (`resource().isLoading()`, an RxJS flag, `el.loading = true` from plain JS) and clear it when the data arrives _or_ when it fails; a rejected request that leaves `loading` stuck at `true` leaves a spinner up forever.
 
@@ -673,13 +673,15 @@ The busy indicator blocks pointer and keyboard interaction with the content it c
 
 ## Empty state
 
-When the **loose-card grid** holds nothing, the dashboard renders an empty state: an illustration, `i18n.emptyStateTitle`, `i18n.emptyStateDescription`, and an **Edit Home** button.
+When no card from **`availableCards`** is selected, the editable dashboard renders an empty state: an illustration, `i18n.emptyStateTitle`, `i18n.emptyStateDescription`, and an **Edit Home** button. Selection is matched by `id` against the current `cards`.
 
-**Section cards do not count.** Sections are app-provided content that the consumer declares (and frequently marks `editable: false`), while the loose grid is the part of the home the user curates through the Edit Cards dialog. "Your home is empty" is a statement about that grid, so a dashboard with a fully populated section but no loose cards still shows the empty state — rendered below the sections, above the grid it describes.
+**Selected catalogue cards count inside sections too.** A card whose `id` is in `availableCards` hides the empty state regardless of its `sectionId`. App-provided section cards outside `availableCards` do not count, so they can remain visible above the empty state.
 
 The button is shown only when `config.editable` is `true` and the dashboard is **not** already in edit mode — in edit mode the toolbar's Edit Cards button already covers the same action. Pressing it enters edit mode **and** opens the [EditCardsDialog](#editcardsdialog) in one step, so a user starting from an empty home lands directly on the card picker instead of an empty grid.
 
-The empty state itself stays visible in edit mode, so the page never renders blank while the user picks their first card. It disappears as soon as the first card lands outside a section; a card added to a section leaves it in place.
+The empty state stays visible in edit mode until a catalogue card is selected. It disappears when the first selected card is added, including to a section, and returns when the last selected catalogue card is removed.
+
+The message is centered in the available area below the header and sections. Give the dashboard host a height (for example, `height: 100%` inside a container with a defined height) to center it within a full-height page.
 
 ### Swapping the illustration
 
@@ -1326,7 +1328,7 @@ All interactive elements carry `data-testid` attributes for reliable E2E targeti
 | Edit-view menu item                 | `dashboard-action-edit-view`         | Inside compact menu when `config.editable` is true          |
 | Custom action (menu item or button) | `dashboard-action-{action}`          | `action` = `customAction.action`                            |
 | Edit-view button                    | `dashboard-edit-view-btn`            | Full toolbar                                                |
-| Empty state                         | `dashboard-empty-state`              | Present when the loose-card grid is empty                   |
+| Empty state                         | `dashboard-empty-state`              | No catalogue card selected; editable and not loading        |
 | Empty-state illustration            | `dashboard-empty-state-illustration` |                                                             |
 | Empty-state title                   | `dashboard-empty-state-title`        |                                                             |
 | Empty-state description             | `dashboard-empty-state-description`  |                                                             |
