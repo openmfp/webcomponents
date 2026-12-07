@@ -452,6 +452,15 @@ export const WithSubheader: Story = {
 };
 
 export const EmptyState: Story = {
+  decorators: [
+    (story) => {
+      const result = story();
+      return {
+        ...result,
+        template: `<div style="height: calc(100dvh - 60px); display: flex; flex-direction: column">${result.template ?? '<ng-content />'}</div>`,
+      };
+    },
+  ],
   args: {
     i18n: {
       ...SAMPLE_I18N,
@@ -472,6 +481,7 @@ export const EmptyState: Story = {
 };
 
 export const EmptyStateWithSections: Story = {
+  decorators: EmptyState.decorators,
   args: {
     i18n: {
       ...SAMPLE_I18N,
@@ -485,7 +495,7 @@ export const EmptyStateWithSections: Story = {
     docs: {
       description: {
         story:
-          'The empty state tracks the loose-card grid, not the total card count. Here the app-provided "Recently accessed services" section is fully populated, yet the part of the home the user curates through Edit Cards holds nothing — so the section renders as usual with the empty state below it. Adding any card from the Edit Cards dialog fills the grid and the empty state disappears.',
+          'The empty state tracks cards selected from Edit Cards, including cards placed inside sections. Here the app-provided "Recently accessed services" cards are not in the catalogue, so the empty state appears below the populated section. Selecting a card from Edit Cards hides it.',
       },
     },
   },

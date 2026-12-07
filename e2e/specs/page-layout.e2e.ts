@@ -188,7 +188,7 @@ test.describe('Card gap', () => {
 });
 
 test.describe('Edit footer', () => {
-  test('stays at the viewport bottom on an empty dashboard in a tall window', async ({
+  test('centers the empty state and keeps the edit footer at the viewport bottom', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1415, height: 1228 });
@@ -199,8 +199,33 @@ test.describe('Edit footer', () => {
     await expect(
       page.locator('[data-testid="dashboard-empty-state"]'),
     ).toBeVisible();
+    const centerOffset = () =>
+      page
+        .locator('[data-testid="dashboard-empty-state"]')
+        .evaluate((empty) => {
+          const dashboard = empty.closest('.mfp-dashboard');
+          const sections = dashboard?.querySelector('.mfp-sections-container');
+          const first = empty.firstElementChild;
+          const last = empty.lastElementChild;
+          if (!dashboard || !sections || !first || !last)
+            throw new Error('Empty-state layout is incomplete');
+
+          const top = sections.getBoundingClientRect().bottom;
+          const bottom =
+            dashboard.getBoundingClientRect().bottom -
+            parseFloat(getComputedStyle(dashboard).paddingBottom);
+          return (
+            (first.getBoundingClientRect().top +
+              last.getBoundingClientRect().bottom -
+              top -
+              bottom) /
+            2
+          );
+        });
+    await expect.poll(centerOffset).toBeCloseTo(0, 0);
     await enterEditMode(page);
 
+    await expect.poll(centerOffset).toBeCloseTo(0, 0);
     await expect.poll(() => footerBottomOffset(page)).toBeCloseTo(0, 0);
   });
 
