@@ -9,6 +9,12 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [2.3.3] - 2026-12-07
+
+### Bug Fixes
+
+- _(deps)_ Resolve npm audit and Dependabot vulnerabilities (#446)
+
 ## [2.3.2] - 2026-12-04
 
 ### Features
