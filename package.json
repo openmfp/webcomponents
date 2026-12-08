@@ -60,7 +60,7 @@
     "@compodoc/compodoc": "2.0.0",
     "@openmfp/config-prettier": "0.9.5",
     "@openmfp/eslint-config-typescript": "0.7.17",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@storybook/addon-a11y": "10.6.6",
     "@storybook/addon-docs": "10.6.6",
     "@storybook/addon-links": "10.6.6",
