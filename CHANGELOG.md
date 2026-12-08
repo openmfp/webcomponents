@@ -9,6 +9,12 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [2.3.4] - 2026-12-08
+
+### Bug Fixes
+
+- Dashboard november leftover fixes (#452)
+
 ## [2.3.3] - 2026-12-07
 
 ### Bug Fixes
