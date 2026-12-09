@@ -4,6 +4,8 @@ import {
   GenericResource,
   ResourceFieldButtonClickEvent,
   TableFieldDefinition,
+  TableSortState,
+  TableSortTexts,
 } from '../models';
 import { DeclarativeTable } from './declarative-table.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -33,6 +35,9 @@ function setup(opts: {
   loading?: boolean;
   loadingDelay?: number;
   error?: TableErrorConfig | null;
+  sortState?: TableSortState | null;
+  sortSettingsOpen?: boolean;
+  sortTexts?: Partial<TableSortTexts>;
 }): { fixture: Fixture; component: Comp } {
   const fixture: Fixture = TestBed.createComponent(
     DeclarativeTable as unknown as typeof DeclarativeTable<GenericResource>,
@@ -67,6 +72,12 @@ function setup(opts: {
     fixture.componentRef.setInput('loadingDelay', opts.loadingDelay);
   if (opts.error !== undefined)
     fixture.componentRef.setInput('error', opts.error);
+  if (opts.sortState !== undefined)
+    fixture.componentRef.setInput('sortState', opts.sortState);
+  if (opts.sortSettingsOpen !== undefined)
+    fixture.componentRef.setInput('sortSettingsOpen', opts.sortSettingsOpen);
+  if (opts.sortTexts !== undefined)
+    fixture.componentRef.setInput('sortTexts', opts.sortTexts);
   fixture.detectChanges();
   return { fixture, component };
 }
@@ -1327,5 +1338,666 @@ describe('DeclarativeTable', () => {
     );
     expect(accessibleName('generic-table-pager-prev')).toBe('Previous page');
     expect(accessibleName('generic-table-pager-next')).toBe('Next page');
+  });
+
+  describe('server-side sorting', () => {
+    const sortableColumns: TableFieldDefinition[] = [
+      {
+        property: 'metadata.name',
+        label: 'Name',
+        columnSettings: { sortable: true },
+      },
+      {
+        property: 'metadata.namespace',
+        label: 'Namespace',
+        columnSettings: { sortable: true },
+      },
+      { property: 'status', label: 'Status' },
+    ];
+
+    describe('sortOptions computed', () => {
+      it('includes columns with sortable:true and a non-empty string property', () => {
+        const { component } = setup({ columns: sortableColumns });
+        expect(component['sortOptions']()).toEqual([
+          { property: 'metadata.name', label: 'Name' },
+          { property: 'metadata.namespace', label: 'Namespace' },
+        ]);
+      });
+
+      it('excludes non-sortable columns', () => {
+        const { component } = setup({
+          columns: [{ property: 'status', label: 'Status' }],
+        });
+        expect(component['sortOptions']()).toEqual([]);
+      });
+
+      it('excludes columns with no string property', () => {
+        const { component } = setup({
+          columns: [{ value: 'Fixed', columnSettings: { sortable: true } }],
+        });
+        expect(component['sortOptions']()).toEqual([]);
+      });
+
+      it('excludes columns with an empty string property', () => {
+        const { component } = setup({
+          columns: [{ property: '', columnSettings: { sortable: true } }],
+        });
+        expect(component['sortOptions']()).toEqual([]);
+      });
+
+      it('deduplicates columns with the same property', () => {
+        const { component } = setup({
+          columns: [
+            {
+              property: 'metadata.name',
+              label: 'Name',
+              columnSettings: { sortable: true },
+            },
+            {
+              property: 'metadata.name',
+              label: 'Also Name',
+              columnSettings: { sortable: true },
+            },
+          ],
+        });
+        expect(component['sortOptions']()).toHaveLength(1);
+      });
+
+      it('falls back to the property as label when label is absent', () => {
+        const { component } = setup({
+          columns: [
+            { property: 'metadata.name', columnSettings: { sortable: true } },
+          ],
+        });
+        expect(component['sortOptions']()[0].label).toBe('metadata.name');
+      });
+
+      it('includes grouped columns that have sortable:true and a string property', () => {
+        const { component } = setup({
+          columns: [
+            {
+              property: 'metadata.name',
+              label: 'Name',
+              columnSettings: { sortable: true },
+              group: { name: 'meta' },
+            },
+          ],
+        });
+        expect(component['sortOptions']()).toEqual([
+          { property: 'metadata.name', label: 'Name' },
+        ]);
+      });
+    });
+
+    describe('activeSortProperty computed', () => {
+      it('returns the property when sortState.property is in sortOptions', () => {
+        const { component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        expect(component['activeSortProperty']()).toBe('metadata.name');
+      });
+
+      it('returns null when sortState is null', () => {
+        const { component } = setup({
+          columns: sortableColumns,
+          sortState: null,
+        });
+        expect(component['activeSortProperty']()).toBeNull();
+      });
+
+      it('returns null when sortState.property is not in sortOptions', () => {
+        const { component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'unknown.field', ascending: true },
+        });
+        expect(component['activeSortProperty']()).toBeNull();
+      });
+
+      it('returns null when sortOptions is empty', () => {
+        const { component } = setup({
+          columns: [{ property: 'status', label: 'Status' }],
+          sortState: { property: 'status', ascending: true },
+        });
+        expect(component['activeSortProperty']()).toBeNull();
+      });
+    });
+
+    describe('resolvedSortTexts', () => {
+      it('uses English defaults when sortTexts is empty', () => {
+        const { component } = setup({ columns: [] });
+        expect(component['resolvedSortTexts']()).toEqual({
+          notSorted: 'Not Sorted',
+          sortAscending: 'Sort Ascending',
+          sortDescending: 'Sort Descending',
+        });
+      });
+
+      it('merges partial overrides with the defaults', () => {
+        const { component } = setup({
+          columns: [],
+          sortTexts: { sortAscending: 'A→Z' },
+        });
+        expect(component['resolvedSortTexts']()).toEqual({
+          notSorted: 'Not Sorted',
+          sortAscending: 'A→Z',
+          sortDescending: 'Sort Descending',
+        });
+      });
+    });
+
+    describe('header cell sort indicators and interactivity', () => {
+      function headerCell(fixture: Fixture, property: string) {
+        return el(
+          fixture,
+          `generic-table-header-${property}`,
+        ) as TableHeaderCellElement & {
+          sortIndicator?: string;
+        };
+      }
+
+      it('sets sortIndicator to Ascending on the active column when ascending', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        expect(headerCell(fixture, 'metadata.name').sortIndicator).toBe(
+          'Ascending',
+        );
+      });
+
+      it('sets sortIndicator to Descending on the active column when not ascending', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: false },
+        });
+        expect(headerCell(fixture, 'metadata.name').sortIndicator).toBe(
+          'Descending',
+        );
+      });
+
+      it('sets sortIndicator to None on non-active sortable columns', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        expect(headerCell(fixture, 'metadata.namespace').sortIndicator).toBe(
+          'None',
+        );
+      });
+
+      it('sets sortIndicator to None on non-sortable columns', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        expect(headerCell(fixture, 'status').sortIndicator).toBe('None');
+      });
+
+      it('sets sortIndicator to None on all columns when no active sort', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: null,
+        });
+        for (const prop of ['metadata.name', 'metadata.namespace', 'status']) {
+          expect(headerCell(fixture, prop).sortIndicator).toBe('None');
+        }
+      });
+
+      it('adds interactive and aria-haspopup only to the active sorted column', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        const active = headerCell(fixture, 'metadata.name');
+        const inactive = headerCell(fixture, 'metadata.namespace');
+        const nonSortable = headerCell(fixture, 'status');
+
+        expect(active.getAttribute('interactive')).toBe('');
+        expect(active.getAttribute('aria-haspopup')).toBe('menu');
+        expect(inactive.getAttribute('interactive')).toBeNull();
+        expect(inactive.getAttribute('aria-haspopup')).toBeNull();
+        expect(nonSortable.getAttribute('interactive')).toBeNull();
+        expect(nonSortable.getAttribute('aria-haspopup')).toBeNull();
+      });
+
+      it('removes interactive and aria-haspopup when there is no active sort', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: null,
+        });
+        for (const prop of ['metadata.name', 'metadata.namespace', 'status']) {
+          const cell = headerCell(fixture, prop);
+          expect(cell.getAttribute('interactive')).toBeNull();
+          expect(cell.getAttribute('aria-haspopup')).toBeNull();
+        }
+      });
+
+      it('group header cells never get interactive or aria-haspopup', () => {
+        const { fixture } = setup({
+          columns: [
+            {
+              property: 'metadata.name',
+              label: 'Name',
+              columnSettings: { sortable: true },
+              group: { name: 'meta' },
+            },
+          ],
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        const cell = el(fixture, 'generic-table-header-meta');
+        expect(cell?.getAttribute('interactive')).toBeNull();
+        expect(cell?.getAttribute('aria-haspopup')).toBeNull();
+      });
+    });
+
+    describe('sort menu', () => {
+      it('renders the sort menu only when sortOptions exist', () => {
+        const { fixture: withSort } = setup({ columns: sortableColumns });
+        expect(el(withSort, 'generic-table-sort-menu')).not.toBeNull();
+
+        const { fixture: noSort } = setup({
+          columns: [{ property: 'status', label: 'Status' }],
+        });
+        expect(el(noSort, 'generic-table-sort-menu')).toBeNull();
+      });
+
+      it('emits sortChange ascending when the ascending menu item is clicked', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: false },
+        });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const menu = el(fixture, 'generic-table-sort-menu') as HTMLElement;
+        const mockItem = document.createElement('span');
+        mockItem.setAttribute('data-sort-direction', 'ascending');
+        menu.dispatchEvent(
+          new CustomEvent('ui5ItemClick', {
+            detail: { item: mockItem },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(1);
+        expect(emitted[0]).toEqual({
+          property: 'metadata.name',
+          ascending: true,
+        });
+      });
+
+      it('emits sortChange descending when the descending menu item is clicked', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const menu = el(fixture, 'generic-table-sort-menu') as HTMLElement;
+        const mockItem = document.createElement('span');
+        mockItem.setAttribute('data-sort-direction', 'descending');
+        menu.dispatchEvent(
+          new CustomEvent('ui5ItemClick', {
+            detail: { item: mockItem },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(1);
+        expect(emitted[0]).toEqual({
+          property: 'metadata.name',
+          ascending: false,
+        });
+      });
+
+      it('does not emit sortChange when the direction is unchanged', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const menu = el(fixture, 'generic-table-sort-menu') as HTMLElement;
+        const mockItem = document.createElement('span');
+        mockItem.setAttribute('data-sort-direction', 'ascending');
+        menu.dispatchEvent(
+          new CustomEvent('ui5ItemClick', {
+            detail: { item: mockItem },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(0);
+      });
+
+      it('does not emit when no active sort property', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: null,
+        });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const menu = el(fixture, 'generic-table-sort-menu') as HTMLElement;
+        const mockItem = document.createElement('span');
+        mockItem.setAttribute('data-sort-direction', 'ascending');
+        menu.dispatchEvent(
+          new CustomEvent('ui5ItemClick', {
+            detail: { item: mockItem },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(0);
+      });
+
+      it('closes the menu on ui5Close', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        // Open the menu by simulating a header click
+        const headerCell = el(
+          fixture,
+          'generic-table-header-metadata.name',
+        ) as HTMLElement;
+        headerCell.dispatchEvent(new Event('header-click', { bubbles: true }));
+        fixture.detectChanges();
+
+        const menu = el(fixture, 'generic-table-sort-menu') as HTMLElement;
+        menu.dispatchEvent(new Event('ui5Close', { bubbles: true }));
+        fixture.detectChanges();
+
+        expect(component['sortMenuOpener']()).toBeNull();
+      });
+
+      it('opening the header menu does not emit tableRowClicked', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          resources: [{ id: '1', 'metadata.name': 'pod-1' }],
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        const emitted: unknown[] = [];
+        component.tableRowClicked.subscribe((v) => emitted.push(v));
+
+        const headerCell = el(
+          fixture,
+          'generic-table-header-metadata.name',
+        ) as HTMLElement;
+        headerCell.dispatchEvent(new Event('header-click', { bubbles: true }));
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(0);
+      });
+    });
+
+    describe('sort settings dialog (ViewSettingsDialog)', () => {
+      it('renders the dialog only when sortOptions exist', () => {
+        const { fixture: withSort } = setup({ columns: sortableColumns });
+        expect(
+          el(withSort, 'generic-table-sort-settings-dialog'),
+        ).not.toBeNull();
+
+        const { fixture: noSort } = setup({
+          columns: [{ property: 'status', label: 'Status' }],
+        });
+        expect(el(noSort, 'generic-table-sort-settings-dialog')).toBeNull();
+      });
+
+      it('renders a sort item for each option plus "Not Sorted"', () => {
+        const { fixture } = setup({ columns: sortableColumns });
+        expect(el(fixture, 'generic-table-sort-item-none')).not.toBeNull();
+        expect(
+          el(fixture, 'generic-table-sort-item-metadata.name'),
+        ).not.toBeNull();
+        expect(
+          el(fixture, 'generic-table-sort-item-metadata.namespace'),
+        ).not.toBeNull();
+        expect(el(fixture, 'generic-table-sort-item-status')).toBeNull();
+      });
+
+      it('marks the active sort item as selected and "Not Sorted" as not selected', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        const noneItem = el(
+          fixture,
+          'generic-table-sort-item-none',
+        ) as HTMLElement & {
+          selected?: boolean;
+        };
+        const nameItem = el(
+          fixture,
+          'generic-table-sort-item-metadata.name',
+        ) as HTMLElement & { selected?: boolean };
+
+        expect(noneItem.selected).toBe(false);
+        expect(nameItem.selected).toBe(true);
+      });
+
+      it('marks "Not Sorted" as selected when activeSortProperty is null', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortState: null,
+        });
+        const noneItem = el(
+          fixture,
+          'generic-table-sort-item-none',
+        ) as HTMLElement & {
+          selected?: boolean;
+        };
+        expect(noneItem.selected).toBe(true);
+      });
+
+      it('opens the dialog when sortSettingsOpen is set to true', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortSettingsOpen: true,
+        });
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement & {
+          open?: boolean;
+        };
+        expect(dialog.open).toBe(true);
+      });
+
+      it('emits sortChange with property and ascending on confirm', () => {
+        const { fixture, component } = setup({ columns: sortableColumns });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement;
+        const mockSortByItem = document.createElement('span');
+        mockSortByItem.setAttribute('data-property', 'metadata.namespace');
+        dialog.dispatchEvent(
+          new CustomEvent('ui5Confirm', {
+            detail: { sortByItem: mockSortByItem, sortDescending: false },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(1);
+        expect(emitted[0]).toEqual({
+          property: 'metadata.namespace',
+          ascending: true,
+        });
+      });
+
+      it('emits sortChange with ascending=false when sortDescending is true on confirm', () => {
+        const { fixture, component } = setup({ columns: sortableColumns });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement;
+        const mockSortByItem = document.createElement('span');
+        mockSortByItem.setAttribute('data-property', 'metadata.name');
+        dialog.dispatchEvent(
+          new CustomEvent('ui5Confirm', {
+            detail: { sortByItem: mockSortByItem, sortDescending: true },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(1);
+        expect(emitted[0]).toEqual({
+          property: 'metadata.name',
+          ascending: false,
+        });
+      });
+
+      it('emits null when "Not Sorted" is confirmed (no sortByItem property)', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: true },
+        });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement;
+        const mockNoneItem = document.createElement('span');
+        // "Not Sorted" item has no data-property attribute
+        dialog.dispatchEvent(
+          new CustomEvent('ui5Confirm', {
+            detail: { sortByItem: mockNoneItem, sortDescending: false },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(1);
+        expect(emitted[0]).toBeNull();
+      });
+
+      it('does not emit when the confirmed sort state is unchanged', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: { property: 'metadata.name', ascending: false },
+        });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement;
+        const mockSortByItem = document.createElement('span');
+        mockSortByItem.setAttribute('data-property', 'metadata.name');
+        dialog.dispatchEvent(
+          new CustomEvent('ui5Confirm', {
+            detail: { sortByItem: mockSortByItem, sortDescending: true },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(0);
+      });
+
+      it('sets sortSettingsOpen to false and bumps dialogVersion on ui5Close', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortSettingsOpen: true,
+        });
+        const versionBefore = component['dialogVersion']();
+
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement;
+        dialog.dispatchEvent(new Event('ui5Close', { bubbles: true }));
+        fixture.detectChanges();
+
+        expect(component.sortSettingsOpen()).toBe(false);
+        expect(component['dialogVersion']()).toBe(versionBefore + 1);
+      });
+
+      it('re-creates the dialog element when dialogVersion increases', () => {
+        const { fixture } = setup({
+          columns: sortableColumns,
+          sortSettingsOpen: true,
+        });
+        const dialogBefore = el(fixture, 'generic-table-sort-settings-dialog');
+
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement;
+        dialog.dispatchEvent(new Event('ui5Close', { bubbles: true }));
+        fixture.detectChanges();
+
+        const dialogAfter = el(fixture, 'generic-table-sort-settings-dialog');
+        expect(dialogAfter).not.toBe(dialogBefore);
+      });
+
+      it('opens the re-created dialog with the new sortState when sortSettingsOpen is set again', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: null,
+          sortSettingsOpen: true,
+        });
+
+        // Close the dialog (bumps version, re-creates element)
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement;
+        dialog.dispatchEvent(new Event('ui5Close', { bubbles: true }));
+        fixture.detectChanges();
+
+        // Update sort state from outside and re-open the dialog directly on the signal
+        fixture.componentRef.setInput('sortState', {
+          property: 'metadata.name',
+          ascending: true,
+        });
+        component.sortSettingsOpen.set(true);
+        fixture.detectChanges();
+
+        // The new dialog element should reflect the updated sort state
+        const nameItem = el(
+          fixture,
+          'generic-table-sort-item-metadata.name',
+        ) as HTMLElement & { selected?: boolean };
+        expect(nameItem.selected).toBe(true);
+        expect(component.sortSettingsOpen()).toBe(true);
+      });
+    });
+
+    describe('no sortable columns', () => {
+      it('shows no sort menu, no dialog, and no interactive header cells', () => {
+        const { fixture } = setup({
+          columns: [
+            { property: 'name', label: 'Name' },
+            { property: 'status', label: 'Status' },
+          ],
+          resources: [{ id: '1', name: 'pod-1', status: 'Running' }],
+        });
+
+        expect(el(fixture, 'generic-table-sort-menu')).toBeNull();
+        expect(el(fixture, 'generic-table-sort-settings-dialog')).toBeNull();
+        expect(root(fixture).querySelector('[interactive]')).toBeNull();
+        expect(root(fixture).querySelector('[aria-haspopup]')).toBeNull();
+      });
+    });
   });
 });
