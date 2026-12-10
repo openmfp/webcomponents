@@ -228,7 +228,7 @@
     <ui5-view-settings-dialog
       data-testid="generic-table-sort-settings-dialog"
       [open]="sortSettingsOpen()"
-      [sortDescending]="sortState()?.ascending === false"
+      [sortDescending]="activeSort()?.ascending === false"
       (ui5Close)="onSortSettingsClose()"
       (ui5Confirm)="onSortSettingsConfirm($event)"
     >

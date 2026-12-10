@@ -402,12 +402,12 @@ Map a cell's raw value to a display string. The first matching rule wins; when n
 
 ### Inputs and outputs
 
-| Name               | Type                                       | Default | Description                                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sortState`        | `TableSortState \| null`                   | `null`  | Current applied sort, controlled by the host. The table renders indicators and selection from this value but never mutates it.                                                                                    |
-| `sortChange`       | `OutputEmitterRef<TableSortState \| null>` | —       | Emitted when the user selects a new sort (via header menu or dialog). `null` means "Not Sorted". Not emitted when the selection matches `sortState`. Not emitted when `sortState` changes externally.             |
-| `sortSettingsOpen` | `model<boolean>`                           | `false` | Two-way binding for the sort settings dialog. The host sets it to `true` to open the dialog; the component sets it back to `false` on close. As an Angular Element, the change event is `sortSettingsOpenChange`. |
-| `sortTexts`        | `Partial<TableSortTexts>`                  | `{}`    | Overrides for the English default labels. All fields optional; unset fields fall back to `'Not Sorted'`, `'Sort Ascending'`, `'Sort Descending'`.                                                                 |
+| Name               | Type                                       | Default | Description                                                                                                                                                                                                                                                                              |
+| ------------------ | ------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sortState`        | `TableSortState \| null`                   | `null`  | Current applied sort, controlled by the host. The table renders indicators and selection from this value but never mutates it.                                                                                                                                                           |
+| `sortChange`       | `OutputEmitterRef<TableSortState \| null>` | —       | Emitted when the user selects a new sort (via header menu or dialog). `null` means "Not Sorted". Not emitted when the selection matches `sortState`. Not emitted when `sortState` changes externally.                                                                                    |
+| `sortSettingsOpen` | `model<boolean>`                           | `false` | Two-way binding for the sort settings dialog. The host sets it to `true` to open the dialog; the component sets it back to `false` on close. As an Angular Element, the change event is `sortSettingsOpenChange`; to open the dialog from a web component host use `openSortSettings()`. |
+| `sortTexts`        | `Partial<TableSortTexts>`                  | `{}`    | Overrides for the English default labels. All fields optional; unset fields fall back to `'Not Sorted'`, `'Sort Ascending'`, `'Sort Descending'`.                                                                                                                                        |
 
 ### Making a column sortable
 
@@ -434,9 +434,9 @@ Selecting either emits `sortChange` with the current property and the chosen dir
 
 ### Sort settings dialog
 
-A `ui5-view-settings-dialog` (`data-testid="generic-table-sort-settings-dialog"`) is rendered (but not opened) whenever sortable columns exist. Open it by setting `sortSettingsOpen` to `true`.
+A `ui5-view-settings-dialog` (`data-testid="generic-table-sort-settings-dialog"`) is rendered (but not opened) whenever sortable columns exist. Open it by setting `sortSettingsOpen` to `true`. On the `mfp-wc-declarative-table` web component call `table.openSortSettings()` instead: Angular Elements ignores a repeated `sortSettingsOpen = true` write after the dialog has closed internally.
 
-The dialog lists a **"Not Sorted"** item (`data-testid="generic-table-sort-item-none"`) followed by one item per sortable property (`data-testid="generic-table-sort-item-{property}"`). The currently active sort property is pre-selected; "Not Sorted" is selected when no sort is active.
+The dialog lists a **"Not Sorted"** item (`data-testid="generic-table-sort-item-none"`) followed by one item per sortable property (`data-testid="generic-table-sort-item-{property}"`). The currently active sort property is pre-selected; "Not Sorted" is selected when no sort is active or when `sortState.property` is not a sortable column; confirming "Not Sorted" in that case does not emit.
 
 The dialog's title, OK/Cancel/Reset buttons, "Sort Order" and "By" labels, and the "Ascending"/"Descending" radio labels come from UI5's built-in i18n; they cannot be customised through this component.
 

@@ -1914,6 +1914,60 @@ describe('DeclarativeTable', () => {
         expect(emitted).toHaveLength(0);
       });
 
+      it('reopens via openSortSettings() after close even when the host already wrote true', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortSettingsOpen: true,
+        });
+        (
+          el(fixture, 'generic-table-sort-settings-dialog') as HTMLElement
+        ).dispatchEvent(new Event('ui5Close', { bubbles: true }));
+        fixture.detectChanges();
+
+        // Same value as last host write is skipped by setInput
+        fixture.componentRef.setInput('sortSettingsOpen', true);
+        fixture.detectChanges();
+        expect(component.sortSettingsOpen()).toBe(false);
+
+        component.openSortSettings();
+        fixture.detectChanges();
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement & { open?: boolean };
+        expect(dialog.open).toBe(true);
+      });
+
+      it('does not clear a sortState on a non-sortable property when "Not Sorted" is confirmed', () => {
+        const { fixture, component } = setup({
+          columns: sortableColumns,
+          sortState: {
+            property: 'metadata.creationTimestamp',
+            ascending: false,
+          },
+        });
+        const emitted: (TableSortState | null)[] = [];
+        component.sortChange.subscribe((v) => emitted.push(v));
+
+        const dialog = el(
+          fixture,
+          'generic-table-sort-settings-dialog',
+        ) as HTMLElement & { sortDescending?: boolean };
+        expect(dialog.sortDescending).toBe(false);
+        dialog.dispatchEvent(
+          new CustomEvent('ui5Confirm', {
+            detail: {
+              sortByItem: document.createElement('span'),
+              sortDescending: false,
+            },
+            bubbles: true,
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(0);
+      });
+
       it('sets sortSettingsOpen to false and bumps dialogVersion on ui5Close', () => {
         const { fixture, component } = setup({
           columns: sortableColumns,

@@ -146,8 +146,21 @@ export class DeclarativeTable<T extends GenericResource> {
       : null;
   });
 
+  // Sort state restricted to sortable columns; anything else is treated as "Not Sorted".
+  protected readonly activeSort = computed(() =>
+    this.activeSortProperty() === null ? null : this.sortState(),
+  );
+
   // The sort settings dialog is re-created after every close, so each open starts from the applied sort.
   protected readonly dialogVersion = signal(0);
+
+  /**
+   * Opens the sort settings dialog. Angular Elements hosts should use this instead of
+   * re-setting `sortSettingsOpen = true`, which is ignored when the host's last written value was already `true`.
+   */
+  openSortSettings(): void {
+    this.sortSettingsOpen.set(true);
+  }
 
   protected onSortSettingsClose(): void {
     this.sortSettingsOpen.set(false);
@@ -180,7 +193,7 @@ export class DeclarativeTable<T extends GenericResource> {
     c: ProcessedTableFieldDefinition,
   ): 'Ascending' | 'Descending' | 'None' {
     if (c.group || c.property !== this.activeSortProperty()) return 'None';
-    return this.sortState()!.ascending ? 'Ascending' : 'Descending';
+    return this.activeSort()!.ascending ? 'Ascending' : 'Descending';
   }
 
   protected openSortMenu(event: Event): void {
@@ -213,7 +226,7 @@ export class DeclarativeTable<T extends GenericResource> {
   }
 
   private emitSort(next: TableSortState | null): void {
-    const cur = this.sortState();
+    const cur = this.activeSort();
     if (cur?.property === next?.property && cur?.ascending === next?.ascending)
       return;
     this.sortChange.emit(next);
