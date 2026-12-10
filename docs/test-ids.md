@@ -39,21 +39,27 @@ All interactive and identifiable elements across the webcomponents library carry
 
 ### DeclarativeTable (`generic-table-*`)
 
-| Element          | `data-testid`                               | Notes                                      |
-| ---------------- | ------------------------------------------- | ------------------------------------------ |
-| Table element    | `generic-table`                             | Static                                     |
-| Header cell      | `generic-table-header-{column}`             | `column` = `group.name` or `property`      |
-| Table row        | `generic-table-row-{i}`                     | `i` = 0-based row index                    |
-| Cell (simple)    | `generic-table-cell-{i}-{property}`         | `property` = column `property` field       |
-| Cell (group)     | `generic-table-cell-{i}-{group}`            | `group` = `group.name`                     |
-| Group sub-value  | `generic-table-cell-{i}-{group}-{property}` | Nested field inside a grouped column       |
-| No-data state    | `generic-table-view-nodata`                 | Shown when `resources` is empty            |
-| Loading state    | `generic-table-view-loading`                | Shown instead of no-data while loading     |
-| Error state      | `generic-table-view-error`                  | Shown when `error` is set                  |
-| Error title      | `generic-table-error-title`                 | Shown when `error.title` is set            |
-| Retry button     | `generic-table-retry`                       | Shown when `error.withRetryButton` is true |
-| Load-more        | `generic-table-growing`                     | Shown when `hasMore` is true               |
-| Page-size select | `generic-table-pagination-select`           | Always present                             |
+| Element           | `data-testid`                               | Notes                                                                |
+| ----------------- | ------------------------------------------- | -------------------------------------------------------------------- |
+| Table element     | `generic-table`                             | Static                                                               |
+| Header cell       | `generic-table-header-{column}`             | `column` = `group.name` or `property`                                |
+| Table row         | `generic-table-row-{i}`                     | `i` = 0-based row index                                              |
+| Cell (simple)     | `generic-table-cell-{i}-{property}`         | `property` = column `property` field                                 |
+| Cell (group)      | `generic-table-cell-{i}-{group}`            | `group` = `group.name`                                               |
+| Group sub-value   | `generic-table-cell-{i}-{group}-{property}` | Nested field inside a grouped column                                 |
+| No-data state     | `generic-table-view-nodata`                 | Shown when `resources` is empty                                      |
+| Loading state     | `generic-table-view-loading`                | Shown instead of no-data while loading                               |
+| Error state       | `generic-table-view-error`                  | Shown when `error` is set                                            |
+| Error title       | `generic-table-error-title`                 | Shown when `error.title` is set                                      |
+| Retry button      | `generic-table-retry`                       | Shown when `error.withRetryButton` is true                           |
+| Load-more         | `generic-table-growing`                     | Shown when `hasMore` is true                                         |
+| Page-size select  | `generic-table-pagination-select`           | Always present                                                       |
+| Sort menu         | `generic-table-sort-menu`                   | Present when at least one column has `columnSettings.sortable: true` |
+| Ascending item    | `generic-table-sort-ascending`              | Inside the sort menu                                                 |
+| Descending item   | `generic-table-sort-descending`             | Inside the sort menu                                                 |
+| Sort dialog       | `generic-table-sort-settings-dialog`        | Present when at least one column has `columnSettings.sortable: true` |
+| "Not Sorted" item | `generic-table-sort-item-none`              | Inside the sort dialog; always first                                 |
+| Sort option item  | `generic-table-sort-item-{property}`        | `property` = column `property`; one per unique sortable property     |
 
 ---
 

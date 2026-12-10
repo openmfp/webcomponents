@@ -21,9 +21,21 @@ ignoreCustomElements('mfp');
 (async () => {
   const app = await createApplication();
 
-  const DeclarativeTableElement = createCustomElement(DeclarativeTable, {
+  const DeclarativeTableElementBase = createCustomElement(DeclarativeTable, {
     injector: app.injector,
-  });
+  }) as CustomElementConstructor;
+  class DeclarativeTableElement extends DeclarativeTableElementBase {
+    openSortSettings(): void {
+      const strategy = (
+        this as unknown as {
+          ngElementStrategy: {
+            componentRef?: { instance: DeclarativeTable<GenericResource> };
+          };
+        }
+      ).ngElementStrategy;
+      strategy.componentRef?.instance.openSortSettings();
+    }
+  }
   customElements.define('mfp-wc-declarative-table', DeclarativeTableElement);
 
   const DataFetchTableElementBase = createCustomElement(DataFetchTable, {

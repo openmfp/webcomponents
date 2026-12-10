@@ -1,5 +1,18 @@
 import { FieldDefinition } from '../../models';
 
+/** Sort shown by the table and emitted on user selection. The table never reorders `resources`. */
+export interface TableSortState {
+  property: string;
+  ascending: boolean;
+}
+
+/** UI text overrides for the DeclarativeTable sort controls. All fields optional; English defaults apply. */
+export interface TableSortTexts {
+  notSorted: string;
+  sortAscending: string;
+  sortDescending: string;
+}
+
 /** Layout and responsive settings specific to table columns. */
 export interface TableColumnSettings {
   /** Column width including unit, e.g. '200px' or '20%'. */
@@ -12,6 +25,11 @@ export interface TableColumnSettings {
   popinText?: string;
   /** Hides the value on narrow screens. Defaults to false. */
   popinHidden?: boolean;
+  /**
+   * Makes this column sortable: a sort settings dialog option and, on non-grouped columns,
+   * header "Sort Ascending"/"Sort Descending" actions. Requires a string `property`. Defaults to false.
+   */
+  sortable?: boolean;
 }
 
 /** Table column definition — extends `FieldDefinition` with optional column grouping. */

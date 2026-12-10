@@ -396,6 +396,84 @@ Map a cell's raw value to a display string. The first matching rule wins; when n
 
 ---
 
+## Server-side sorting
+
+`DeclarativeTable` supports controlled server-side sorting through three inputs and one output. The table never reorders `resources` itself — it emits the user's selection and the host applies it when fetching data.
+
+### Inputs and outputs
+
+| Name               | Type                                       | Default | Description                                                                                                                                                                                                                                                                              |
+| ------------------ | ------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sortState`        | `TableSortState \| null`                   | `null`  | Current applied sort, controlled by the host. The table renders indicators and selection from this value but never mutates it.                                                                                                                                                           |
+| `sortChange`       | `OutputEmitterRef<TableSortState \| null>` | —       | Emitted when the user selects a new sort (via header menu or dialog). `null` means "Not Sorted". Not emitted when the selection matches `sortState`. Not emitted when `sortState` changes externally.                                                                                    |
+| `sortSettingsOpen` | `model<boolean>`                           | `false` | Two-way binding for the sort settings dialog. The host sets it to `true` to open the dialog; the component sets it back to `false` on close. As an Angular Element, the change event is `sortSettingsOpenChange`; to open the dialog from a web component host use `openSortSettings()`. |
+| `sortTexts`        | `Partial<TableSortTexts>`                  | `{}`    | Overrides for the English default labels. All fields optional; unset fields fall back to `'Not Sorted'`, `'Sort Ascending'`, `'Sort Descending'`.                                                                                                                                        |
+
+### Making a column sortable
+
+Add `columnSettings.sortable: true` to any `TableFieldDefinition` that has a string `property`. The `property` becomes the sort key sent in `sortChange`. Grouped columns may also be sortable.
+
+```ts
+columns: TableFieldDefinition[] = [
+  { property: 'metadata.name', label: 'Name', columnSettings: { sortable: true } },
+  { property: 'metadata.namespace', label: 'Namespace', columnSettings: { sortable: true } },
+  { property: 'status.phase', label: 'Status' }, // not sortable
+];
+```
+
+If no column is sortable, no sort UI is rendered and existing tables are unaffected.
+
+### Header menu
+
+The header cell of the **currently sorted** (non-grouped) column gains `interactive=""` and `aria-haspopup="menu"`. Clicking it opens a small `ui5-menu` anchored to that cell with two items:
+
+- **Sort Ascending** (`data-testid="generic-table-sort-ascending"`)
+- **Sort Descending** (`data-testid="generic-table-sort-descending"`)
+
+Selecting either emits `sortChange` with the current property and the chosen direction. If the selection matches the current `sortState`, nothing is emitted.
+
+### Sort settings dialog
+
+A `ui5-view-settings-dialog` (`data-testid="generic-table-sort-settings-dialog"`) is rendered (but not opened) whenever sortable columns exist. Open it by setting `sortSettingsOpen` to `true`. On the `mfp-wc-declarative-table` web component call `table.openSortSettings()` instead: Angular Elements ignores a repeated `sortSettingsOpen = true` write after the dialog has closed internally.
+
+The dialog lists a **"Not Sorted"** item (`data-testid="generic-table-sort-item-none"`) followed by one item per sortable property (`data-testid="generic-table-sort-item-{property}"`). The currently active sort property is pre-selected; "Not Sorted" is selected when no sort is active or when `sortState.property` is not a sortable column; confirming "Not Sorted" in that case does not emit.
+
+The dialog's title, OK/Cancel/Reset buttons, "Sort Order" and "By" labels, and the "Ascending"/"Descending" radio labels come from UI5's built-in i18n; they cannot be customised through this component.
+
+On **confirm** the component emits `sortChange` with the selected property and direction, or `null` for "Not Sorted". On **close without confirm** (Esc or Cancel), `sortSettingsOpen` is set to `false` and the dialog element is replaced, so the next open always starts from the applied sort (not any uncommitted in-dialog clicks).
+
+### Angular example
+
+```ts
+@Component({
+  template: `
+    <mfp-declarative-table
+      [columns]="columns"
+      [resources]="resources"
+      [sortState]="appliedSort"
+      [(sortSettingsOpen)]="sortOpen"
+      (sortChange)="onSort($event)"
+    />
+    <button (click)="sortOpen = true">Open sort settings</button>
+  `,
+})
+export class MyComponent {
+  columns = [
+    { property: 'metadata.name', label: 'Name', columnSettings: { sortable: true } },
+  ];
+  resources = [...];
+  appliedSort: TableSortState | null = null;
+  sortOpen = false;
+
+  onSort(next: TableSortState | null) {
+    this.appliedSort = next;
+    // Fetch data with the new sort
+  }
+}
+```
+
+---
+
 ## Pagination
 
 When `hasMore` is `true` a load-more trigger appears at the bottom of the table. The trigger behaviour is controlled by `loadMode`:
@@ -473,17 +551,23 @@ error = {
 
 All interactive elements carry `data-testid` attributes for reliable E2E targeting. See [docs/test-ids.md](./test-ids.md) for the full naming convention.
 
-| Element               | `data-testid`                               | Notes                                      |
-| --------------------- | ------------------------------------------- | ------------------------------------------ |
-| Table element         | `generic-table`                             |                                            |
-| Header cell           | `generic-table-header-{column}`             | `column` = `group.name` or `property`      |
-| Row                   | `generic-table-row-{i}`                     | `i` = 0-based index                        |
-| Cell (simple column)  | `generic-table-cell-{i}-{property}`         |                                            |
-| Cell (grouped column) | `generic-table-cell-{i}-{group}`            | `group` = `group.name`                     |
-| Group sub-value       | `generic-table-cell-{i}-{group}-{property}` |                                            |
-| No-data state         | `generic-table-view-nodata`                 | Shown when `resources` is empty            |
-| Error state           | `generic-table-view-error`                  | Shown when `error` is set                  |
-| Error title           | `generic-table-error-title`                 | Shown when `error.title` is set            |
-| Retry button          | `generic-table-retry`                       | Shown when `error.withRetryButton` is true |
-| Load-more trigger     | `generic-table-growing`                     | Shown when `hasMore` is true               |
-| Page-size select      | `generic-table-pagination-select`           | Always present                             |
+| Element               | `data-testid`                               | Notes                                                          |
+| --------------------- | ------------------------------------------- | -------------------------------------------------------------- |
+| Table element         | `generic-table`                             |                                                                |
+| Header cell           | `generic-table-header-{column}`             | `column` = `group.name` or `property`                          |
+| Row                   | `generic-table-row-{i}`                     | `i` = 0-based index                                            |
+| Cell (simple column)  | `generic-table-cell-{i}-{property}`         |                                                                |
+| Cell (grouped column) | `generic-table-cell-{i}-{group}`            | `group` = `group.name`                                         |
+| Group sub-value       | `generic-table-cell-{i}-{group}-{property}` |                                                                |
+| No-data state         | `generic-table-view-nodata`                 | Shown when `resources` is empty                                |
+| Error state           | `generic-table-view-error`                  | Shown when `error` is set                                      |
+| Error title           | `generic-table-error-title`                 | Shown when `error.title` is set                                |
+| Retry button          | `generic-table-retry`                       | Shown when `error.withRetryButton` is true                     |
+| Load-more trigger     | `generic-table-growing`                     | Shown when `hasMore` is true                                   |
+| Page-size select      | `generic-table-pagination-select`           | Always present                                                 |
+| Sort menu             | `generic-table-sort-menu`                   | Present when any column has `columnSettings.sortable: true`    |
+| Ascending menu item   | `generic-table-sort-ascending`              | Inside the sort menu                                           |
+| Descending menu item  | `generic-table-sort-descending`             | Inside the sort menu                                           |
+| Sort dialog           | `generic-table-sort-settings-dialog`        | Present when any column has `columnSettings.sortable: true`    |
+| "Not Sorted" item     | `generic-table-sort-item-none`              | Inside the sort dialog; always first                           |
+| Sort option item      | `generic-table-sort-item-{property}`        | `property` = column property; one per unique sortable property |

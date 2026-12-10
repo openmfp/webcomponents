@@ -32,16 +32,24 @@
         >
       } @else {
         <ui5-table-header-cell
+          [attr.aria-haspopup]="
+            column.property === activeSortProperty() ? 'menu' : null
+          "
           [attr.data-testid]="'generic-table-header-' + column.property"
+          [attr.interactive]="
+            column.property === activeSortProperty() ? '' : null
+          "
           [importance]="column.columnSettings?.importance ?? 0"
           [minWidth]="column.columnSettings?.minWidth || '3rem'"
           [popinHidden]="column.columnSettings?.popinHidden ?? false"
           [popinText]="column.columnSettings?.popinText ?? column.label ?? ''"
+          [sortIndicator]="sortIndicator(column)"
           [width]="
             column.columnSettings?.width ??
             column.uiSettings?.columnWidth ??
             'auto'
           "
+          (header-click)="openSortMenu($event)"
           >{{ column.label }}</ui5-table-header-cell
         >
       }
@@ -193,6 +201,55 @@
     />
   }
 </ui5-table>
+
+@if (sortOptions().length) {
+  <ui5-menu
+    data-testid="generic-table-sort-menu"
+    [open]="!!sortMenuOpener()"
+    [opener]="sortMenuOpener()"
+    (ui5Close)="onSortMenuClose()"
+    (ui5ItemClick)="onSortMenuItemClick($event)"
+  >
+    <ui5-menu-item
+      data-sort-direction="ascending"
+      data-testid="generic-table-sort-ascending"
+      icon="sort-ascending"
+      [text]="resolvedSortTexts().sortAscending"
+    />
+    <ui5-menu-item
+      data-sort-direction="descending"
+      data-testid="generic-table-sort-descending"
+      icon="sort-descending"
+      [text]="resolvedSortTexts().sortDescending"
+    />
+  </ui5-menu>
+
+  @for (v of [dialogVersion()]; track v) {
+    <ui5-view-settings-dialog
+      data-testid="generic-table-sort-settings-dialog"
+      [open]="sortSettingsOpen()"
+      [sortDescending]="activeSort()?.ascending === false"
+      (ui5Close)="onSortSettingsClose()"
+      (ui5Confirm)="onSortSettingsConfirm($event)"
+    >
+      <ui5-sort-item
+        data-testid="generic-table-sort-item-none"
+        slot="sortItems"
+        [selected]="activeSortProperty() === null"
+        [text]="resolvedSortTexts().notSorted"
+      />
+      @for (option of sortOptions(); track option.property) {
+        <ui5-sort-item
+          slot="sortItems"
+          [attr.data-property]="option.property"
+          [attr.data-testid]="'generic-table-sort-item-' + option.property"
+          [selected]="activeSortProperty() === option.property"
+          [text]="option.label"
+        />
+      }
+    </ui5-view-settings-dialog>
+  }
+}
 
 @if (!isCardAppearance()) {
   <div
