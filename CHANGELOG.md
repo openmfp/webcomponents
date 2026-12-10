@@ -9,6 +9,12 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [2.4.0] - 2026-12-10
+
+### Features
+
+- [**breaking**] Introduce sort UI for declarative-table (#459)
+
 ## [2.3.4] - 2026-12-08
 
 ### Bug Fixes
