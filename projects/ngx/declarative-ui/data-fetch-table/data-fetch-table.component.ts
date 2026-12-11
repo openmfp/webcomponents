@@ -15,6 +15,7 @@ import type {
 } from '../data-fetch-metadata/data-fetch-metadata.model';
 import { DataFetchState } from '../data-fetch-state/data-fetch-state.component';
 import type { ErrorViewConfig } from '../error-view';
+import type { GenericResource, ResourceFieldButtonClickEvent } from '../models';
 import { DeclarativeTable, TableFieldDefinition } from '../table';
 import {
   ChangeDetectionStrategy,
@@ -49,6 +50,8 @@ export class DataFetchTable {
   readonly errorState = input<Omit<ErrorViewConfig, 'illustration'>>();
 
   readonly loadError = output<DataFetchLoadError>();
+  readonly buttonClick =
+    output<ResourceFieldButtonClickEvent<GenericResource>>();
 
   private readonly rowLoader = inject(DataFetchRowsService);
   private readonly errorHandler = inject(ErrorHandler);

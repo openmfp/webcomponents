@@ -10,6 +10,7 @@
     [columns]="columns()"
     [resources]="rows()"
     [trackByPath]="trackByPath() ?? 'id'"
+    (buttonClick)="buttonClick.emit($event)"
   />
 } @else {
   <mfp-data-fetch-state

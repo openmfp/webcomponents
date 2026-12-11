@@ -1,6 +1,8 @@
+import { DeclarativeTable } from '../table';
 import { DataFetchTable } from './data-fetch-table.component';
 import { ErrorHandler, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 const request = { url: 'https://example.test/rows' };
 const localRows = [{ id: 'local' }];
@@ -116,6 +118,23 @@ describe('DataFetchTable', () => {
     expect(() => {
       fixture.componentInstance.onCardAction('export');
     }).not.toThrow();
+  });
+
+  it('forwards buttonClick from the table', async () => {
+    const buttonClick = vi.fn();
+    fixture.componentInstance.buttonClick.subscribe(buttonClick);
+    await setData({ resource: localRows });
+    const event = {
+      event: new MouseEvent('click'),
+      field: { property: 'id' },
+      resource: localRows[0],
+    };
+
+    fixture.debugElement
+      .query(By.directive(DeclarativeTable))
+      .componentInstance.buttonClick.emit(event);
+
+    expect(buttonClick).toHaveBeenCalledExactlyOnceWith(event);
   });
 
   it('renders local root and nested first-match rows without running a request', async () => {
