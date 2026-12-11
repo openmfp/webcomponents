@@ -74,6 +74,19 @@ In Angular, import `DataFetchTable` from `@openmfp/ngx` and bind the same values
 
 Set `trackByPath` to a stable row identifier such as `metadata.uid`. The default is `id`.
 
+### Button cells
+
+For columns with `displayAs: 'button'`, the card emits `buttonClick` with the same `{ event, field, resource }` payload as [DeclarativeTable](./declarative-table.md#outputs--events).
+
+```js
+table.addEventListener('buttonClick', (event) => {
+  const { field, resource } = event.detail;
+  console.log(field.uiSettings?.buttonSettings?.action, resource);
+});
+```
+
+In Angular, bind `(buttonClick)` on `<mfp-data-fetch-table-card>`.
+
 ---
 
 ## DataFetchList
