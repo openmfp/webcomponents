@@ -46,8 +46,8 @@ export class DataFetchTable {
   readonly actionsHook = input<ActionsHook>();
   readonly lastUpdated = input<DataFetchLastUpdated>();
   readonly status = input<CardStatus>();
-  readonly emptyState = input<Omit<ErrorViewConfig, 'illustration'>>();
-  readonly errorState = input<Omit<ErrorViewConfig, 'illustration'>>();
+  readonly emptyState = input<Partial<ErrorViewConfig>>();
+  readonly errorState = input<Partial<ErrorViewConfig>>();
 
   readonly loadError = output<DataFetchLoadError>();
   readonly buttonClick =

@@ -184,18 +184,18 @@ For Angular cards, import `Dashboard` and `DataFetchList` from `@openmfp/ngx`, c
 
 #### Inputs
 
-| Input             | Type                                    | Default                 | Description                                                                   |
-| ----------------- | --------------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
-| `data`            | `DataFetchData`                         | —                       | `resource` or `request: CardRequest`, with an optional JSONPath `path`.       |
-| `fieldDefinition` | `FieldDefinition`                       | `{ property: 'label' }` | Defines how each item is displayed. See [ResourceField](./resource-field.md). |
-| `description`     | `string`                                | —                       | Text shown above the list.                                                    |
-| `beforeRequest`   | `BeforeRequest`                         | —                       | Changes or replaces the request before it is sent.                            |
-| `afterRequest`    | `AfterRequest`                          | —                       | Transforms parsed JSON before the path is selected.                           |
-| `actionsHook`     | `ActionsHook`                           | —                       | Handles the card's header actions. See [Card actions](#card-actions).         |
-| `lastUpdated`     | `DataFetchLastUpdated`                  | —                       | Text or source timestamp displayed above the list.                            |
-| `status`          | `CardStatus`                            | —                       | Status text and state displayed above the list.                               |
-| `emptyState`      | `Omit<ErrorViewConfig, 'illustration'>` | —                       | Custom empty-state title and subtitle.                                        |
-| `errorState`      | `Omit<ErrorViewConfig, 'illustration'>` | —                       | Custom error title, subtitle and retry button.                                |
+| Input             | Type                       | Default                 | Description                                                                   |
+| ----------------- | -------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
+| `data`            | `DataFetchData`            | —                       | `resource` or `request: CardRequest`, with an optional JSONPath `path`.       |
+| `fieldDefinition` | `FieldDefinition`          | `{ property: 'label' }` | Defines how each item is displayed. See [ResourceField](./resource-field.md). |
+| `description`     | `string`                   | —                       | Text shown above the list.                                                    |
+| `beforeRequest`   | `BeforeRequest`            | —                       | Changes or replaces the request before it is sent.                            |
+| `afterRequest`    | `AfterRequest`             | —                       | Transforms parsed JSON before the path is selected.                           |
+| `actionsHook`     | `ActionsHook`              | —                       | Handles the card's header actions. See [Card actions](#card-actions).         |
+| `lastUpdated`     | `DataFetchLastUpdated`     | —                       | Text or source timestamp displayed above the list.                            |
+| `status`          | `CardStatus`               | —                       | Status text and state displayed above the list.                               |
+| `emptyState`      | `Partial<ErrorViewConfig>` | —                       | Custom empty-state illustration, title and subtitle.                          |
+| `errorState`      | `Partial<ErrorViewConfig>` | —                       | Custom error illustration, title, subtitle and retry button.                  |
 
 #### Outputs / Events
 
@@ -305,7 +305,9 @@ list.errorState = {
 };
 ```
 
-Omitted titles or subtitles use the defaults; an empty string clears the corresponding text. The empty state always uses the `NoData` illustration and does not render buttons. Errors use `tnt/UnsuccessfulAuth` for HTTP 403 and `UnableToLoad` otherwise; illustrations cannot be customized through these inputs.
+Omitted titles or subtitles use the defaults; an empty string clears the corresponding text. The empty state does not render buttons.
+
+By default the empty state uses the `NoData` illustration, and errors use `tnt/UnsuccessfulAuth` for HTTP 403 and `UnableToLoad` otherwise. Set `illustration` to replace it; `errorState.illustration` is used for every error, including HTTP 403. The cards ship only these three illustrations: import any other UI5 illustration, or register your own SVG, as described in [ErrorView illustrations](./error-view.md#illustrations).
 
 For retryable failures, the default button is `Retry` with `Emphasized` design. Clicking it repeats the request and its hooks. Invalid request configuration and invalid local data are not retryable. HTTP failures and invalid fetched responses are retryable. If `errorState.buttons` is supplied, only its first button with `key: 'retry'` is rendered; an empty array or an array without that key hides the button. The button supports `label`, `design`, `icon`, and `disabled`; see [ErrorView buttons](./error-view.md) for the available options. Other buttons are ignored. The `loadError` event reports `retryable` and the HTTP `status`, when available.
 

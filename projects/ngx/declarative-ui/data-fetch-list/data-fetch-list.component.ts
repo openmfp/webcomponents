@@ -50,8 +50,8 @@ export class DataFetchList {
   readonly status = input<CardStatus>();
   readonly description = input<string>();
   readonly fieldDefinition = input<FieldDefinition>({ property: 'label' });
-  readonly emptyState = input<Omit<ErrorViewConfig, 'illustration'>>();
-  readonly errorState = input<Omit<ErrorViewConfig, 'illustration'>>();
+  readonly emptyState = input<Partial<ErrorViewConfig>>();
+  readonly errorState = input<Partial<ErrorViewConfig>>();
 
   readonly loadError = output<DataFetchLoadError>();
 

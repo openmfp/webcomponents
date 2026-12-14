@@ -1,4 +1,5 @@
 import { VisitedServiceCard } from '../ngx/cards/visited-service-card/visited-service-card.component';
+import { registerIllustration } from './register-illustration';
 import { createCustomElement } from '@angular/elements';
 import { createApplication } from '@angular/platform-browser';
 import {
@@ -17,6 +18,11 @@ import '@ui5/webcomponents-theming/dist/Assets.js';
 import '@ui5/webcomponents/dist/generated/json-imports/Themes.js';
 
 ignoreCustomElements('mfp');
+
+// Set synchronously so host scripts that run after this bundle can use it.
+(window as Window & { mfpWebcomponents?: object }).mfpWebcomponents = {
+  registerIllustration,
+};
 
 (async () => {
   const app = await createApplication();

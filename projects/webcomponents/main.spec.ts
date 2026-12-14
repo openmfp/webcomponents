@@ -289,4 +289,13 @@ describe('webcomponents/main.ts', () => {
       },
     );
   });
+
+  it('exposes registerIllustration on window.mfpWebcomponents', async () => {
+    await importMain();
+    const { registerIllustration } = await import('./register-illustration');
+
+    expect(
+      (window as Window & { mfpWebcomponents?: object }).mfpWebcomponents,
+    ).toEqual({ registerIllustration });
+  });
 });
