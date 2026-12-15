@@ -9,6 +9,13 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [2.4.1] - 2026-12-15
+
+### Features
+
+- Allow custom illustration in data-fetch card states (#465)
+- Emit buttonClick from data-fetch-table-card (#462)
+
 ## [2.4.0] - 2026-12-10
 
 ### Features
