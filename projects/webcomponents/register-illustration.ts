@@ -47,6 +47,12 @@ export function registerIllustration(
     );
   }
 
+  if (data.svg && !/<svg\b[^>]*\sviewBox\s*=/i.test(data.svg)) {
+    throw new Error(
+      `Illustration "${name}" "svg" needs a "viewBox" so it scales to every size; add one or pass "sceneSvg", "dialogSvg", "spotSvg" and "dotSvg" with their own sizes.`,
+    );
+  }
+
   const variants = {} as Record<Variant, string>;
   for (const variant of Object.keys(VARIANT_SIZES) as Variant[]) {
     const svg =

@@ -34,4 +34,12 @@ describe('registerIllustration', () => {
       registerIllustration('myapp/Partial', { sceneSvg: '<svg></svg>' }),
     ).toThrow('needs "svg"');
   });
+
+  it('rejects an svg without a viewBox', () => {
+    expect(() =>
+      registerIllustration('myapp/NoViewBox', {
+        svg: '<svg width="320" height="240"><path/></svg>',
+      }),
+    ).toThrow('viewBox');
+  });
 });
