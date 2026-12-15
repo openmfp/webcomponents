@@ -27,6 +27,33 @@ An illustration that was not imported is not drawn; the texts and buttons are st
 
 A button `icon` works the same way: import the icon from `@ui5/webcomponents-icons` before using its name.
 
+### Custom illustrations without a build step
+
+A page that loads `mfp-webcomponents.js` with a `<script>` tag cannot import UI5 modules. To use its own image, it registers an SVG with `window.mfpWebcomponents.registerIllustration`, which the bundle sets as soon as it loads, and then uses the name in `illustration`.
+
+`registerIllustration` is a thin wrapper around [`unsafeRegisterIllustration`](https://ui5.github.io/webcomponents/docs/advanced/using-custom-illustrations/#unsaferegisterillustration) from `@ui5/webcomponents-base`. It only splits the name into set and name and sizes the SVG; the registration and the rendering of the SVG are done by UI5.
+
+```html
+<script type="module" src="/mfp-webcomponents.js"></script>
+<script type="module">
+  const svg = await (await fetch('/assets/no-tenants.svg')).text();
+  window.mfpWebcomponents.registerIllustration('myapp/NoTenants', { svg });
+
+  document.getElementById('tenants').emptyState = {
+    illustration: 'myapp/NoTenants',
+    title: 'No tenants yet',
+  };
+</script>
+```
+
+- The name has the format `set/Name`. Use your own set, such as `myapp`, so the name does not clash with UI5 illustrations.
+- `svg` needs a `viewBox`. It is scaled to the four sizes UI5 switches between, depending on the available width: 320×240, 160×160, 128×128 and 45×45. To draw a size differently, pass `sceneSvg`, `dialogSvg`, `spotSvg` or `dotSvg` with their own `width` and `height`.
+- The SVG is inserted as markup, so it can use the `--sapContent_Illustrative_*` CSS variables and follow the theme.
+- The SVG is not sanitized, neither by this wrapper nor by UI5. Pass only SVG from a trusted source, such as your own assets. See the security warning and guidelines in the [UI5 custom illustrations documentation](https://ui5.github.io/webcomponents/docs/advanced/using-custom-illustrations/#unsaferegisterillustration).
+- Register the illustration before the component shows it.
+
+Pages with a build step can call `unsafeRegisterIllustration` from `@ui5/webcomponents-base/dist/asset-registries/Illustrations.js` directly, or the safer template-based `registerIllustration` from the same module, as described in the UI5 documentation linked above.
+
 ---
 
 ## Usage

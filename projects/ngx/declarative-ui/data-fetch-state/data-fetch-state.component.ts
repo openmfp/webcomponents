@@ -43,8 +43,8 @@ const DEFAULT_BUTTONS: ErrorViewButton[] = [
 })
 export class DataFetchState {
   readonly kind = input.required<'list' | 'table'>();
-  readonly emptyState = input<Omit<ErrorViewConfig, 'illustration'>>();
-  readonly errorState = input<Omit<ErrorViewConfig, 'illustration'>>();
+  readonly emptyState = input<Partial<ErrorViewConfig>>();
+  readonly errorState = input<Partial<ErrorViewConfig>>();
 
   private readonly rowLoader = inject(DataFetchRowsService);
 
@@ -54,7 +54,7 @@ export class DataFetchState {
     if (this.state() === 'empty') {
       const overrides = this.emptyState();
       return {
-        illustration: 'NoData',
+        illustration: overrides?.illustration ?? 'NoData',
         title: overrides?.title ?? text.emptyTitle,
         subtitle:
           overrides?.subtitle ?? 'There are currently no items to show.',
@@ -73,7 +73,8 @@ export class DataFetchState {
 
     return {
       illustration:
-        failure.status === 403 ? 'tnt/UnsuccessfulAuth' : 'UnableToLoad',
+        overrides?.illustration ??
+        (failure.status === 403 ? 'tnt/UnsuccessfulAuth' : 'UnableToLoad'),
       title: overrides?.title ?? text.errorTitle,
       subtitle: overrides?.subtitle ?? text.errorSubtitle,
       buttons: retryButton ? [retryButton] : undefined,

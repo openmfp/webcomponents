@@ -96,6 +96,16 @@ card.closeEditDialog();
 card.closeDeleteDialog();
 ```
 
+### Custom illustrations
+
+`mfp-webcomponents.js` sets `window.mfpWebcomponents.registerIllustration`, a thin wrapper around UI5's [`unsafeRegisterIllustration`](https://ui5.github.io/webcomponents/docs/advanced/using-custom-illustrations/#unsaferegisterillustration), so that a page without a build step can register its own SVG and use it as `illustration` in `<mfp-wc-error-view>`, `<mfp-wc-data-fetch-table-card>` and `<mfp-wc-data-fetch-list-card>`:
+
+```js
+window.mfpWebcomponents.registerIllustration('myapp/NoTenants', { svg });
+```
+
+See [Custom illustrations without a build step](https://github.com/openmfp/webcomponents/blob/main/docs/error-view.md#custom-illustrations-without-a-build-step).
+
 ## NeoNephos Foundation
 
 This project is part of the [NeoNephos Foundation](https://neonephos.org), a Linux Foundation Europe initiative.

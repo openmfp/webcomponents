@@ -455,7 +455,7 @@ describe('DataFetchTable', () => {
     await fixture.whenStable();
 
     expect(stateElement('illustration')).toMatchObject({
-      name: 'UnableToLoad',
+      name: 'NoData',
     });
     expect(stateElement('title')?.textContent?.trim()).toBe(
       'Network <b>issue</b>',
@@ -516,7 +516,9 @@ describe('DataFetchTable', () => {
         buttons: [{ key: 'retry', label: 'Try again' }],
       });
       await fixture.whenStable();
-      expect(stateElement('illustration')).toMatchObject({ name: 'NoData' });
+      expect(stateElement('illustration')).toMatchObject({
+        name: 'UnableToLoad',
+      });
       expect(stateElement('title')?.textContent?.trim()).toBe('No Resources');
       expect(stateElement('subtitle')?.textContent?.trim()).toBe(
         'Select another destination.',

@@ -175,8 +175,8 @@ describe('mfp-wc-dashboard.d.ts', () => {
     >();
   });
 
-  it('types both data-fetch card state inputs without illustration or legacy inputs', () => {
-    type State = Omit<ErrorViewConfig, 'illustration'> | undefined;
+  it('types both data-fetch card state inputs with an optional illustration and without legacy inputs', () => {
+    type State = Partial<ErrorViewConfig> | undefined;
     type ListEmpty = ReturnType<DataFetchList['emptyState']>;
     type ListError = ReturnType<DataFetchList['errorState']>;
     type TableEmpty = ReturnType<DataFetchTable['emptyState']>;
@@ -186,15 +186,9 @@ describe('mfp-wc-dashboard.d.ts', () => {
     expectTypeOf<ListError>().toEqualTypeOf<State>();
     expectTypeOf<TableEmpty>().toEqualTypeOf<State>();
     expectTypeOf<TableError>().toEqualTypeOf<State>();
-    expectTypeOf<
-      Extract<
-        | keyof NonNullable<ListEmpty>
-        | keyof NonNullable<ListError>
-        | keyof NonNullable<TableEmpty>
-        | keyof NonNullable<TableError>,
-        'illustration'
-      >
-    >().toBeNever();
+    expectTypeOf<NonNullable<State>['illustration']>().toEqualTypeOf<
+      string | undefined
+    >();
     expectTypeOf<
       Extract<
         keyof DataFetchList | keyof DataFetchTable,

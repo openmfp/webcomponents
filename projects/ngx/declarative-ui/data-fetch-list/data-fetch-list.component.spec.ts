@@ -219,7 +219,6 @@ describe('DataFetchList', () => {
       fixture.componentRef.setInput('errorState', {
         title: 'Subaccounts unavailable',
         subtitle: 'Check your <b>connection</b>.',
-        illustration: 'NoData',
       });
 
       await fixture.whenStable();
@@ -476,7 +475,7 @@ describe('DataFetchList', () => {
     });
     await fixture.whenStable();
     expect(stateElement(root, 'illustration')).toMatchObject({
-      name: 'NoData',
+      name: 'UnableToLoad',
     });
     expect(stateElement(root, 'title')?.textContent?.trim()).toBe(
       'No affected <b>subaccounts</b>',
