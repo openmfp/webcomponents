@@ -2,6 +2,12 @@
   display: contents;
 }
 
+// Until `ui5-dialog` is registered it is an unknown element that renders its
+// children inline, which flashes the closed dialog on page load (#474).
+ui5-dialog:not(:defined) {
+  display: none;
+}
+
 .edit-cards-dialog-container {
   min-width: 460px;
   min-height: 400px;

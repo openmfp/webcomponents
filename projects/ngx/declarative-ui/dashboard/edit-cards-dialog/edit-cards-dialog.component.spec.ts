@@ -382,6 +382,23 @@ describe('EditCardsDialog', () => {
   });
 
   describe('template', () => {
+    it('hides ui5-dialog until it is defined, so it does not flash on load (#474)', () => {
+      const { fixture } = setup();
+      fixture.detectChanges();
+
+      const shadowRoot = fixture.nativeElement.shadowRoot as ShadowRoot;
+      const css = [
+        ...Array.from(
+          shadowRoot.querySelectorAll('style'),
+          (s) => s.textContent,
+        ),
+        ...shadowRoot.adoptedStyleSheets.flatMap((sheet) =>
+          Array.from(sheet.cssRules, (rule) => rule.cssText),
+        ),
+      ].join('\n');
+      expect(css).toMatch(/ui5-dialog:not\(:defined\)\s*\{\s*display:\s*none/);
+    });
+
     it('renders one list item per available card', () => {
       const { fixture } = setup();
 
