@@ -2,9 +2,8 @@
   display: contents;
 }
 
-// Until `ui5-dialog` is registered it is an unknown element that renders its
-// children inline, which flashes the closed dialog on page load (#474).
-ui5-dialog:not(:defined) {
+// Keep the closed dialog hidden until UI5 sets `popover` on it (#474).
+ui5-dialog:not([open]):not(:popover-open) {
   display: none;
 }
 

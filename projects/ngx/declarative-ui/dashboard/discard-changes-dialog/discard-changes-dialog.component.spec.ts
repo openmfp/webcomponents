@@ -24,7 +24,7 @@ describe('DiscardChangesDialog', () => {
   });
 
   describe('template', () => {
-    it('hides ui5-dialog until it is defined, so it does not flash on load (#474)', () => {
+    it('hides ui5-dialog unless UI5 opened it, so it does not flash on load (#474)', () => {
       const { fixture } = setup();
       fixture.detectChanges();
 
@@ -38,7 +38,7 @@ describe('DiscardChangesDialog', () => {
           Array.from(sheet.cssRules, (rule) => rule.cssText),
         ),
       ].join('\n');
-      expect(css).toMatch(/ui5-dialog:not\(:defined\)\s*\{\s*display:\s*none/);
+      expect(css).toMatch(/ui5-dialog:not\(\[open\]\):not\(:popover-open\)\s*\{\s*display:\s*none/);
     });
 
     it('renders the title, body and both buttons', () => {
