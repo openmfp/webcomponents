@@ -38,7 +38,9 @@ describe('DiscardChangesDialog', () => {
           Array.from(sheet.cssRules, (rule) => rule.cssText),
         ),
       ].join('\n');
-      expect(css).toMatch(/ui5-dialog:not\(\[open\]\):not\(:popover-open\)\s*\{\s*display:\s*none/);
+      expect(css).toMatch(
+        /ui5-dialog:not\(\[open\]\):not\(:popover-open\)\s*\{\s*display:\s*none/,
+      );
     });
 
     it('renders the title, body and both buttons', () => {
