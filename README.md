@@ -64,11 +64,11 @@ npm run test:cov
 
 Storybook is used to develop, document and visually test the OpenMFP web components in isolation. The stories live next to the components under `projects/ngx/**/stories/*.stories.ts`.
 
-Storybook needs a `public/` directory. This directory is not committed to the repository and holds the build artifacts from `npm run build`.
+Storybook needs a `public/` directory in the repository root, which it serves as static files (`staticDirs` in `.storybook/main.ts`). This directory is not committed to the repository. `npm run build` creates it and copies the bundled web components `mfp-webcomponents.js` and `mfp-wc-dashboard.js` into it.
 
 To run Storybook for the OpenMFP web components:
 
-1. Create the `public/` directory before you start Storybook.
+1. Create the `public/` directory in the repository root before you start Storybook, either with `mkdir public` or by running `npm run build`.
 2. Start Storybook in development mode. The default port is 6006.
 
    ```bash
