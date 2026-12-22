@@ -11,7 +11,7 @@ import {
   detachLanguageChange,
 } from '@ui5/webcomponents-base/dist/locale/languageChange.js';
 
-/** Mounts the dashboard during a UI5 language change held open for `delay` ms (#474). */
+/** Mounts the dashboard during a UI5 language change held open for `delay` ms. */
 @Component({
   selector: 'mfp-story-language-change-mount',
   imports: [Button, Dashboard],

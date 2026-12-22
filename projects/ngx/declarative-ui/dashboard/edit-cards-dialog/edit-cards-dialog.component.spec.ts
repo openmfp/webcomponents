@@ -382,7 +382,7 @@ describe('EditCardsDialog', () => {
   });
 
   describe('template', () => {
-    it('hides ui5-dialog unless UI5 opened it, so it does not flash on load (#474)', () => {
+    it('hides ui5-dialog unless UI5 opened it, so it does not flash on load', () => {
       const { fixture } = setup();
       fixture.detectChanges();
 

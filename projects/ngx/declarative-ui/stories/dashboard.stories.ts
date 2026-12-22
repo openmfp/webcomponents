@@ -425,7 +425,7 @@ type Story = StoryObj<Dashboard>;
 
 export const Default: Story = {};
 
-/** Closed dialogs must stay hidden when mounted during a language change (#474). */
+/** Closed dialogs must stay hidden when mounted during a language change. */
 export const MountDuringLanguageChange: Story = {
   decorators: [moduleMetadata({ imports: [StoryLanguageChangeMount] })],
   render: (args) => ({
