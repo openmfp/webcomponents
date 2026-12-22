@@ -424,7 +424,7 @@ dashboard.addEventListener('cardAction', (event) => {
 
 ### Card frame
 
-The card frame — background, border, corner radius and shadow — is drawn by the template from SAP theme tokens, so it follows `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcw` and `sap_horizon_hcb`. See [CardTemplate theming](./card-template.md#theming) for the tokens. The edit-mode highlight works on it unchanged, because the dashboard overrides `--sapTile_BorderColor` on hover, focus and drag.
+The card frame — background, border, corner radius and shadow — is drawn by the template from SAP theme tokens, so it follows `sap_horizon`, `sap_horizon_dark`, `sap_horizon_hcw` and `sap_horizon_hcb`. See [CardTemplate theming](./card-template.md#cardtemplate-theming-with-sap-theming-css-variables) for the tokens. The edit-mode highlight works on it unchanged, because the dashboard overrides `--sapTile_BorderColor` on hover, focus and drag.
 
 - **A wrapped card must not draw its own background, border, corner radius or shadow.** Delete copied frame CSS when you move a card to `componentTemplate`: a copied frame hard-codes the light Horizon values and is wrong in the other themes.
 - **The content fills the rest of the card and scrolls** when it overflows. A `sap-ui` card's root view can set `height="100%"` to fill the card instead.
@@ -485,7 +485,7 @@ The OpenUI5 control `mfp.ui5.card.MfpCardTemplate` (`ui5/mfp-card/` in the packa
 | `beforeCardRequest` | `BeforeCardRequest`                          | no       | —             | Hook called with a `Request` and the card's ID before the card sends it.                                                                                                                                                                                   |
 | `afterCardRequest`  | `AfterCardRequest`                           | no       | —             | Hook called with the parsed JSON response and card ID before rows are selected.                                                                                                                                                                            |
 
-Assign `beforeCardRequest` and `afterCardRequest` as function properties on `<mfp-wc-dashboard>`. The dashboard mounts custom-element cards after registration, so each card module must register its tag independently of the card's presence in the DOM. For each exposed `beforeRequest` or `afterRequest` input, the dashboard uses the card's callable hook from `componentInputs` if supplied. Otherwise it forwards the latest corresponding dashboard hook without remounting the card. See the [request hook example](./mfp-cards.md#request-hooks).
+Assign `beforeCardRequest` and `afterCardRequest` as function properties on `<mfp-wc-dashboard>`. The dashboard mounts custom-element cards after registration, so each card module must register its tag independently of the card's presence in the DOM. For each exposed `beforeRequest` or `afterRequest` input, the dashboard uses the card's callable hook from `componentInputs` if supplied. Otherwise it forwards the latest corresponding dashboard hook without remounting the card. See the [request hook example](./mfp-cards.md#request-and-response-hooks-for-datafetchtable-and-datafetchlist).
 
 ### Outputs
 
@@ -1213,7 +1213,7 @@ Only the height is affected — each card's `w`, `x` and `y` are still its own, 
 
 > **Changed behaviour:** before `h: 'auto'` was added, `cardsHeight` also overrode a numeric `h`. A section that mixes `cardsHeight` with per-card `h` values now renders those cards at their own height.
 
-Cards with a fixed height are told the pixel height of the tile they land in, so a card that can adapt to it does. `DeclarativeTableCard` uses this to fit its table to the tile and scroll the rows rather than paint over the next section — see [`contentHeight`](./declarative-table-card.md#contentheight--fitting-a-fixed-height-slot). The dashboard measures the tile and sets the `contentHeight` property on the mounted element; components that do not declare that input are left untouched. A card that sizes to its content — `h: 'auto'`, or no `h` in a section without `cardsHeight` — gets no `contentHeight`.
+Cards with a fixed height are told the pixel height of the tile they land in, so a card that can adapt to it does. `DeclarativeTableCard` uses this to fit its table to the tile and scroll the rows rather than paint over the next section — see [`contentHeight`](./declarative-table-card.md#fit-the-declarativetablecard-into-a-fixed-height-slot-with-contentheight). The dashboard measures the tile and sets the `contentHeight` property on the mounted element; components that do not declare that input are left untouched. A card that sizes to its content — `h: 'auto'`, or no `h` in a section without `cardsHeight` — gets no `contentHeight`.
 
 #### `h: 'auto'` — a card that follows its content
 
@@ -1344,7 +1344,7 @@ All interactive elements carry `data-testid` attributes for reliable E2E targeti
 | Card root     | `dashboard-card-{id}`        | `id` = `card.id`     |
 | Remove button | `dashboard-card-{id}-remove` | Visible in edit mode |
 
-A card with `componentTemplate`, and the fallback card of a card without `component`, contains the [CardTemplate test IDs](./card-template.md#test-ids) (`card-template`, `card-template-title`, `card-template-search`, …). Scope them by the card root.
+A card with `componentTemplate`, and the fallback card of a card without `component`, contains the [CardTemplate test IDs](./card-template.md#cardtemplate-test-ids-data-testid) (`card-template`, `card-template-title`, `card-template-search`, …). Scope them by the card root.
 
 ### DashboardSection
 

@@ -1,8 +1,10 @@
 # DeclarativeTable
 
-A data table web component that renders rows and columns from a declarative column definition. Supports pagination, grouped columns, conditional cell styling, value mapping, and multiple cell display modes (plain text, link, boolean icon, secret, tooltip, button, image, tag).
+`DeclarativeTable` is a data table component in the OpenMFP `@openmfp/ngx` library. It renders rows and columns from a declarative column definition. It supports pagination, server-side sorting, grouped columns, conditional cell styling, value mapping, and several cell display modes: plain text, link, boolean icon, secret, tooltip, alert, button, image and tag.
 
-## Tags
+## DeclarativeTable element tags: Angular component vs. web component (mfp-declarative-table, mfp-wc-declarative-table)
+
+`DeclarativeTable` is available under two HTML element names:
 
 | Usage                              | Tag                          |
 | ---------------------------------- | ---------------------------- |
@@ -11,15 +13,15 @@ A data table web component that renders rows and columns from a declarative colu
 
 ---
 
-## Usage as a web component
+## Use DeclarativeTable as a web component (mfp-wc-declarative-table)
 
-Include the bundle and set properties via JavaScript. Because the component uses Shadow DOM, no extra CSS setup is needed.
+To use `DeclarativeTable` as the framework-agnostic web component `<mfp-wc-declarative-table>`, include the bundle `mfp-webcomponents.js`, which registers the element. Then set its properties in JavaScript. The component uses Shadow DOM, so it needs no extra CSS setup.
 
 ```html
 <!DOCTYPE html>
 <html>
   <head>
-    <script type="module" src="declarative-table.js" />
+    <script type="module" src="mfp-webcomponents.js"></script>
   </head>
   <body>
     <mfp-wc-declarative-table id="table"></mfp-wc-declarative-table>
@@ -43,11 +45,13 @@ Include the bundle and set properties via JavaScript. Because the component uses
 </html>
 ```
 
-> `columns`, `resources`, and `trackBy` are JavaScript properties, not HTML attributes. They must be set programmatically after the element is available in the DOM.
+> On `<mfp-wc-declarative-table>`, `columns`, `resources`, and `trackByPath` are JavaScript properties, not HTML attributes. Set them in code after the element is available in the DOM.
 
 ---
 
-## Usage as an Angular component
+## Use DeclarativeTable as an Angular component (mfp-declarative-table)
+
+To use `DeclarativeTable` in Angular, import `DeclarativeTable` and the `TableFieldDefinition` type from `@openmfp/ngx`. Then use the `<mfp-declarative-table>` element:
 
 ```ts
 import { DeclarativeTable } from '@openmfp/ngx';
@@ -87,30 +91,34 @@ export class MyComponent {
 
 ---
 
-## API
+## DeclarativeTable API reference
 
-### Inputs
+### DeclarativeTable inputs
 
-| Input                | Type                              | Required | Default       | Description                                                                                                                                                                                                   |
-| -------------------- | --------------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overflowMode`       | `'Scroll' \| 'Popin'`             | no       | `'Scroll'`    | Horizontal overflow behavior                                                                                                                                                                                  |
-| `appearance`         | `'default' \| 'card'`             | no       | `'default'`   | `'card'` renders every supplied row as passive, suppresses row click events and hides the pager, page-size selector and load-more controls.                                                                   |
-| `columns`            | `TableFieldDefinition[]`          | yes      | —             | Column definitions                                                                                                                                                                                            |
-| `resources`          | `GenericResource[]`               | yes      | —             | Data rows                                                                                                                                                                                                     |
-| `trackByPath`        | `string`                          | no       | `'id'`        | JSONPath (dot-notation) into each resource used as the row identity key                                                                                                                                       |
-| `totalItemsCount`    | `number`                          | no       | —             | Total count of all items across pages                                                                                                                                                                         |
-| `paginationLimit`    | `number`                          | no       | `5`           | Rows per page shown in the page-size selector                                                                                                                                                                 |
-| `hasMore`            | `boolean`                         | no       | `false`       | Show the load-more trigger at the bottom                                                                                                                                                                      |
-| `loadMode`           | `'scroll' \| 'button' \| 'pager'` | no       | `'button'`    | Load strategy: `'button'` shows a load-more button, `'scroll'` triggers on scroll, `'pager'` renders numbered pagination controls                                                                             |
-| `loadMoreButtonText` | `string`                          | no       | `'Load More'` | Label shown on the load-more button (used when `loadMode` is `'button'`)                                                                                                                                      |
-| `height`             | `number`                          | no       | —             | Fixed height in pixels. Combined with `loadMode: 'scroll'`, enables scroll-based loading. Not needed just to get a scrolling table — see [Scrolling and the sticky header](#scrolling-and-the-sticky-header). |
-| `currentPage`        | `number`                          | no       | `1`           | 1-based current page. Only used when `loadMode` is `'pager'`                                                                                                                                                  |
-| `permissions`        | `Record<string, string[]>`        | no       | —             | Per-row permission map keyed by `resource.id`. Passed to every cell's `mfp-resource-field` to evaluate `requirePermission` on each column definition.                                                         |
-| `loading`            | `boolean`                         | no       | `false`       | Shows the table loading indicator and suppresses the empty state while data is loading.                                                                                                                       |
-| `loadingDelay`       | `number`                          | no       | `1000`        | Delay in milliseconds before the loading indicator is displayed.                                                                                                                                              |
-| `error`              | `TableErrorConfig \| null`        | no       | `null`        | Replaces rows and the empty state with an error illustrated message. When null or absent the table renders normally. See [`TableErrorConfig`](#tableerrorconfig).                                             |
+`DeclarativeTable` accepts the following inputs. The sorting inputs are listed under [DeclarativeTable server-side sorting inputs and outputs](#declarativetable-server-side-sorting-inputs-and-outputs).
 
-### Outputs / Events
+| Input                | Type                              | Required | Default       | Description                                                                                                                                                                                                                                                         |
+| -------------------- | --------------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overflowMode`       | `'Scroll' \| 'Popin'`             | no       | `'Scroll'`    | Horizontal overflow behavior                                                                                                                                                                                                                                        |
+| `appearance`         | `'default' \| 'card'`             | no       | `'default'`   | `'card'` renders every supplied row as passive, suppresses row click events and hides the pager, page-size selector and load-more controls.                                                                                                                         |
+| `columns`            | `TableFieldDefinition[]`          | no       | `[]`          | Column definitions                                                                                                                                                                                                                                                  |
+| `resources`          | `GenericResource[]`               | no       | `[]`          | Data rows                                                                                                                                                                                                                                                           |
+| `trackByPath`        | `string`                          | no       | `'id'`        | JSONPath (dot-notation) into each resource, used as the row identity key                                                                                                                                                                                            |
+| `totalItemsCount`    | `number`                          | no       | —             | Total count of all items across pages                                                                                                                                                                                                                               |
+| `paginationLimit`    | `number`                          | no       | `5`           | Rows per page shown in the page-size selector                                                                                                                                                                                                                       |
+| `hasMore`            | `boolean`                         | no       | `false`       | Shows the load-more trigger at the bottom. See [DeclarativeTable pagination](#declarativetable-pagination-and-load-more-loadmode-hasmore-pager) for the cases in which the trigger is left out.                                                                     |
+| `loadMode`           | `'scroll' \| 'button' \| 'pager'` | no       | `'button'`    | Load strategy: `'button'` shows a load-more button, `'scroll'` triggers loading on scroll, `'pager'` renders numbered pagination controls                                                                                                                           |
+| `loadMoreButtonText` | `string`                          | no       | `'Load More'` | Label shown on the load-more button (used when `loadMode` is `'button'`)                                                                                                                                                                                            |
+| `height`             | `number`                          | no       | —             | Fixed height in pixels. Combined with `loadMode: 'scroll'`, it enables scroll-based loading. You don't need it just to get a scrolling table. See [DeclarativeTable scrolling and the sticky header](#declarativetable-scrolling-height-and-the-sticky-header-row). |
+| `currentPage`        | `number`                          | no       | `1`           | 1-based current page. Only used when `loadMode` is `'pager'`                                                                                                                                                                                                        |
+| `permissions`        | `Record<string, string[]>`        | no       | —             | Per-row permission map keyed by `resource.id`. Passed to every cell's `mfp-resource-field` to evaluate `requirePermission` on each column definition.                                                                                                               |
+| `loading`            | `boolean`                         | no       | `false`       | Shows the table loading indicator and suppresses the empty state while data is loading.                                                                                                                                                                             |
+| `loadingDelay`       | `number`                          | no       | `1000`        | Delay in milliseconds before the loading indicator is displayed.                                                                                                                                                                                                    |
+| `error`              | `TableErrorConfig \| null`        | no       | `null`        | Replaces rows and the empty state with an error illustrated message. When `null` or absent, the table renders normally. See [`TableErrorConfig`](#declarativetable-error-state-configuration-tableerrorconfig).                                                     |
+
+### DeclarativeTable outputs and events
+
+`DeclarativeTable` emits the following outputs. On the web component, read the payload from `event.detail`. The `sortChange` output is described under [DeclarativeTable server-side sorting inputs and outputs](#declarativetable-server-side-sorting-inputs-and-outputs).
 
 | Event                    | Detail payload               | Description                                              |
 | ------------------------ | ---------------------------- | -------------------------------------------------------- |
@@ -121,7 +129,9 @@ export class MyComponent {
 | `pageChange`             | `number`                     | Fires when the user selects a page (`loadMode: 'pager'`) |
 | `retry`                  | —                            | Fires when the user selects Retry in the error state     |
 
-**Listening to events from a web component:**
+### Listen to DeclarativeTable events on the web component (mfp-wc-declarative-table)
+
+To react to `DeclarativeTable` events on `<mfp-wc-declarative-table>`, add event listeners to the element and read the payload from `e.detail`:
 
 ```js
 table.addEventListener('tableRowClicked', (e) => console.log(e.detail));
@@ -138,7 +148,9 @@ table.addEventListener('buttonClick', (e) => {
 
 ---
 
-## Column definition (`TableFieldDefinition`)
+## DeclarativeTable column definition (`TableFieldDefinition`)
+
+Each entry in the `columns` input of `DeclarativeTable` is a `TableFieldDefinition`:
 
 ```ts
 interface TableFieldDefinition {
@@ -152,22 +164,22 @@ interface TableFieldDefinition {
   group?: {
     name: string; // columns sharing the same name are merged into one header
     label?: string; // label for the merged header
-    delimiter?: string; // separator between values (default: space)
-    multiline?: boolean; // render values on separate lines instead
+    delimiter?: string; // separator between values; no default, rendered only when set
+    multiline?: boolean; // render values on separate lines (default: true)
   };
 }
 ```
 
-### Resolving cell values
+### How DeclarativeTable resolves cell values (jsonPathExpression, property, propertyField, value)
 
-Values are resolved in this order:
+`DeclarativeTable` resolves the value of a cell from its `TableFieldDefinition` in this order:
 
-1. `jsonPathExpression` — evaluated as a JSONPath query against the resource (e.g. `$.spec.containers[0].image`)
-2. `property` — dot-notation path; a `$.` prefix is added automatically if missing
-3. `propertyField` — accesses `resource[property][propertyField.key]` with optional transforms
-4. `value` — static string, used as a fallback when the resource yields no value
+1. `jsonPathExpression`: evaluated as a JSONPath query against the resource (e.g. `$.spec.containers[0].image`)
+2. `property`: dot-notation path; a `$.` prefix is added automatically if missing
+3. `propertyField`: accesses `resource[property][propertyField.key]` with optional transforms
+4. `value`: static string, used as a fallback when the resource yields no value
 
-**Examples:**
+**Examples of DeclarativeTable cell value definitions:**
 
 ```ts
 // Simple dot-notation
@@ -183,9 +195,9 @@ Values are resolved in this order:
 { label: 'Message', property: 'status.message', value: 'N/A' }
 ```
 
-### `PropertyField` transforms
+### DeclarativeTable `PropertyField` transforms (uppercase, lowercase, capitalize, encode, decode)
 
-Transforms can be chained and are applied left to right.
+The `transform` list of a `propertyField` in a `DeclarativeTable` column definition changes the resolved cell value. You can chain transforms. They are applied from left to right.
 
 | Transform    | Effect                   |
 | ------------ | ------------------------ |
@@ -201,47 +213,43 @@ Transforms can be chained and are applied left to right.
 
 ---
 
-## Cell display modes (`uiSettings.displayAs`)
+## DeclarativeTable cell display modes (`uiSettings.displayAs`)
 
-By default a cell renders its value as plain text. Use `uiSettings.displayAs` to change the rendering:
+By default, a `DeclarativeTable` cell renders its value as plain text. To change how the cell is rendered, set `uiSettings.displayAs` in the column definition:
 
-| `displayAs`  | Renders as                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| _(unset)_    | Plain text                                                                                                                      |
-| `'secret'`   | Masked value with a toggle-visibility button                                                                                    |
-| `'boolIcon'` | Check / X icon for `"true"` / `"false"` string values                                                                           |
-| `'link'`     | Clickable anchor; `href` from `linkSettings.link` template or field value; visible text from `linkSettings.text` or field value |
-| `'tooltip'`  | Text with an info icon; the full value appears on hover                                                                         |
-| `'alert'`    | Alert-styled text                                                                                                               |
-| `'img'`      | `<img>` element using the value as `src`                                                                                        |
-| `'button'`   | Action button (requires `buttonSettings`)                                                                                       |
-| `'tag'`      | One `<ui5-tag>` chip per value (split by `tagSettings.valueSeparator`, default `','`); also accepts an array of values          |
+| `displayAs`  | Renders as                                                                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _(unset)_    | Plain text                                                                                                                                                       |
+| `'secret'`   | Masked value with a toggle-visibility button                                                                                                                     |
+| `'boolIcon'` | Check / X icon for `"true"` / `"false"` string values                                                                                                            |
+| `'link'`     | Clickable anchor. The `href` comes from the `linkSettings.link` template or the field value. The visible text comes from `linkSettings.text` or the field value. |
+| `'tooltip'`  | An icon only (`tooltipIcon`, default `'hint'`). The value is the icon's accessible name and tooltip. No text is shown.                                           |
+| `'alert'`    | A Critical `'alert'` icon with `resource.accessibleName` as its tooltip, rendered only when the value is empty. No text is shown.                                |
+| `'img'`      | `<img>` element using the value as `src`                                                                                                                         |
+| `'button'`   | Action button (requires `buttonSettings`)                                                                                                                        |
+| `'tag'`      | One `<ui5-tag>` chip per value, split by `tagSettings.valueSeparator` (default `','`). Also accepts an array of values.                                          |
 
-> **Link href resolution.** When `linkSettings.link` is set, `{{path}}` placeholders are substituted and then the result is resolved against the current page URL (`window.location.href`, treated as a directory): absolute URLs (e.g. `https://…`, `mailto:…`) are returned unchanged; a leading `/` resolves from the origin root; no leading slash is appended to the current path. See [docs/resource-field.md](./resource-field.md#link) for full details and examples.
+### Link href resolution in DeclarativeTable link cells (`displayAs: 'link'`)
 
-### Copy button
+When `linkSettings.link` is set on a `DeclarativeTable` link cell, `{{path}}` placeholders are substituted first. The result is then resolved against the current page URL (`window.location.href`, treated as a directory):
 
-Add a copy-to-clipboard icon to any cell:
+- Absolute URLs (e.g. `https://…`, `mailto:…`) are returned unchanged.
+- A path with a leading `/` resolves from the origin root.
+- A relative path without a leading slash is appended to the current path.
+
+See [docs/resource-field.md](./resource-field.md#resourcefield-link-display-mode-displayas-link-and-linksettings) for full details and examples.
+
+### Copy-to-clipboard button in DeclarativeTable cells (`withCopyButton`)
+
+To add a copy-to-clipboard icon to any `DeclarativeTable` cell, set `uiSettings.withCopyButton` to `true`:
 
 ```ts
 { label: 'ID', property: 'metadata.uid', uiSettings: { withCopyButton: true } }
 ```
 
-### Column width
+### DeclarativeTable column alignment (`uiSettings.align`)
 
-Set `overflowMode` to `'Popin'` to move columns below each row when space runs out (`'Scroll'` by default). In `columnSettings`, use `minWidth` (default `3rem`, applies to automatic/percentage widths), `importance` (higher stays visible longer, default `0`), `popinText` (defaults to the column/group label), and `popinHidden` (default `false`; hides the value on narrow screens). Grouped columns use the first field's settings. For existing configurations, `uiSettings.columnWidth` remains supported; `columnSettings.width` takes precedence when provided.
-
-Set an explicit width on a column header cell:
-
-```ts
-{ label: 'Actions', columnSettings: { width: '10rem' } }
-```
-
-> **UI5 constraint.** The value must be a valid CSS `<length>` — `px`, `rem`, `em`, `%`, or `calc()`. Sizing keywords such as `min-content` and `max-content` are rejected by UI5 and fall back to equal-stretch distribution across all columns.
-
-### Column alignment
-
-Control the horizontal alignment of cell content using `uiSettings.align`. The value maps directly to the CSS `justify-content` property of the cell's flex wrapper.
+To control the horizontal alignment of cell content in a `DeclarativeTable` column, set `uiSettings.align`. The value maps directly to the CSS `justify-content` property of the cell's flex wrapper.
 
 | Value      | Effect                                   |
 | ---------- | ---------------------------------------- |
@@ -260,9 +268,11 @@ Control the horizontal alignment of cell content using `uiSettings.align`. The v
 }
 ```
 
-For group columns the alignment is driven by the **first** field's `uiSettings.align`.
+For grouped columns, the `uiSettings.align` of the **first** field in the group sets the alignment.
 
-### Button cells
+### DeclarativeTable button cells (`displayAs: 'button'`, `buttonSettings`)
+
+To render an action button in a `DeclarativeTable` cell, set `uiSettings.displayAs` to `'button'` and provide `buttonSettings`:
 
 ```ts
 {
@@ -280,35 +290,70 @@ For group columns the alignment is driven by the **first** field's `uiSettings.a
 }
 ```
 
-A `buttonClick` event fires with `{ event, field, resource }` when clicked.
+When the button is clicked, `DeclarativeTable` fires a `buttonClick` event with `{ event, field, resource }`.
 
 ---
 
-## Grouped columns
+## DeclarativeTable column width and responsive pop-in (columnSettings, overflowMode)
 
-Columns that share the same `group.name` are collapsed into a single table column. Their values are displayed together, separated by `group.delimiter` or on separate lines when `group.multiline` is `true`.
+`DeclarativeTable` controls column widths and the behaviour on narrow screens through the `overflowMode` input and the `columnSettings` of each column definition:
+
+- Set the `overflowMode` input to `'Popin'` to move columns below each row when space runs out. The default is `'Scroll'`.
+- In `columnSettings`, you can use these settings:
+  - `minWidth`: default `3rem`. Applies to automatic and percentage widths.
+  - `importance`: columns with higher values stay visible longer. Default `0`.
+  - `popinText`: defaults to the column or group label.
+  - `popinHidden`: default `false`. Hides the value on narrow screens.
+  - `width`: explicit width of the column header cell.
+- Grouped columns use the settings of the first field in the group.
+- For existing configurations, `uiSettings.columnWidth` is still supported. If `columnSettings.width` is also set, it takes precedence.
+
+To set an explicit width on a `DeclarativeTable` column header cell:
+
+```ts
+{ label: 'Actions', columnSettings: { width: '10rem' } }
+```
+
+> **UI5 constraint on `columnSettings.width`.** The value must be a valid CSS `<length>`: `px`, `rem`, `em`, `%`, or `calc()`. UI5 rejects sizing keywords such as `min-content` and `max-content` and then distributes the width equally across all columns.
+
+---
+
+## DeclarativeTable grouped columns (`group.name`, `group.delimiter`, `group.multiline`)
+
+In `DeclarativeTable`, column definitions that share the same `group.name` are collapsed into a single table column that shows their values together. Because `group.multiline` defaults to `true`, the values are displayed on separate lines. With `multiline: false`, they are shown on one line, separated by `group.delimiter`. There is no default delimiter: a delimiter is rendered only when `group.delimiter` is set.
 
 ```ts
 columns = [
   {
     label: 'First name',
     property: 'firstName',
-    group: { name: 'fullName', label: 'Full Name', delimiter: ' ' },
+    group: {
+      name: 'fullName',
+      label: 'Full Name',
+      delimiter: ' ',
+      multiline: false,
+    },
   },
   {
     label: 'Last name',
     property: 'lastName',
-    group: { name: 'fullName' },
+    group: { name: 'fullName', multiline: false },
   },
   { label: 'Email', property: 'email' },
 ];
 ```
 
-The above produces two visible columns: **Full Name** and **Email**.
+The example above produces two visible columns: **Full Name** and **Email**.
 
-### Column-level settings via the first field
+### Column-level settings of a DeclarativeTable grouped column come from the first field
 
-The **first** field in a group sets the column-level configuration. `columnSettings.width` controls the `<ui5-table-header-cell>` width; `uiSettings.align` controls `justify-content` of the cell content wrapper. The column header text comes from `group.label` (or `group.name` if omitted) of the first field. These values on subsequent fields in the same group are ignored.
+In a `DeclarativeTable` grouped column, the **first** field in the group sets the column-level configuration:
+
+- `columnSettings.width` controls the width of the `<ui5-table-header-cell>`.
+- `uiSettings.align` controls the `justify-content` of the cell content wrapper.
+- The column header text comes from `group.label` of the first field, or from `group.name` if `group.label` is omitted.
+
+These values are ignored on the other fields in the same group.
 
 ```ts
 columns = [
@@ -339,9 +384,9 @@ columns = [
 
 ---
 
-## Conditional cell styling (`cssRules`)
+## DeclarativeTable conditional cell styling (`uiSettings.cssRules`)
 
-Apply inline styles to a cell when its value meets a condition:
+To apply inline styles to a `DeclarativeTable` cell when its value meets a condition, add `uiSettings.cssRules` to the column definition:
 
 ```ts
 {
@@ -357,23 +402,25 @@ Apply inline styles to a cell when its value meets a condition:
 }
 ```
 
-Available conditions: `equals`, `notEquals`, `greaterThan`, `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`, `contains`.
+Available conditions for `cssRules`: `equals`, `notEquals`, `greaterThan`, `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`, `contains`.
 
-`cssCustomization` applies static styles unconditionally:
+### Static cell styles in DeclarativeTable (`uiSettings.cssCustomization`)
+
+To apply styles to a `DeclarativeTable` cell unconditionally, use `uiSettings.cssCustomization`:
 
 ```ts
 uiSettings: {
   cssCustomization: {
-    fontStyle: 'italic';
-  }
+    fontStyle: 'italic',
+  },
 }
 ```
 
 ---
 
-## Value rules (`valueRules`)
+## DeclarativeTable value rules: map raw cell values to display text (`uiSettings.valueRules`)
 
-Map a cell's raw value to a display string. The first matching rule wins; when no rule matches the raw value is shown unchanged.
+To map the raw value of a `DeclarativeTable` cell to a display string, add `uiSettings.valueRules` to the column definition. The first matching value rule wins. When no rule matches, the raw value is shown unchanged. You can combine value rules with `cssRules`, as in this example:
 
 ```ts
 {
@@ -396,22 +443,22 @@ Map a cell's raw value to a display string. The first matching rule wins; when n
 
 ---
 
-## Server-side sorting
+## DeclarativeTable server-side sorting
 
-`DeclarativeTable` supports controlled server-side sorting through three inputs and one output. The table never reorders `resources` itself — it emits the user's selection and the host applies it when fetching data.
+`DeclarativeTable` supports controlled server-side sorting through the inputs `sortState`, `sortSettingsOpen` and `sortTexts` and the output `sortChange`. The table never reorders `resources` itself. It emits the user's selection, and the host applies the sort when it fetches data.
 
-### Inputs and outputs
+### DeclarativeTable server-side sorting inputs and outputs
 
-| Name               | Type                                       | Default | Description                                                                                                                                                                                                                                                                              |
-| ------------------ | ------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sortState`        | `TableSortState \| null`                   | `null`  | Current applied sort, controlled by the host. The table renders indicators and selection from this value but never mutates it.                                                                                                                                                           |
-| `sortChange`       | `OutputEmitterRef<TableSortState \| null>` | —       | Emitted when the user selects a new sort (via header menu or dialog). `null` means "Not Sorted". Not emitted when the selection matches `sortState`. Not emitted when `sortState` changes externally.                                                                                    |
-| `sortSettingsOpen` | `model<boolean>`                           | `false` | Two-way binding for the sort settings dialog. The host sets it to `true` to open the dialog; the component sets it back to `false` on close. As an Angular Element, the change event is `sortSettingsOpenChange`; to open the dialog from a web component host use `openSortSettings()`. |
-| `sortTexts`        | `Partial<TableSortTexts>`                  | `{}`    | Overrides for the English default labels. All fields optional; unset fields fall back to `'Not Sorted'`, `'Sort Ascending'`, `'Sort Descending'`.                                                                                                                                        |
+| Name               | Type                                       | Default | Description                                                                                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sortState`        | `TableSortState \| null`                   | `null`  | Current applied sort, controlled by the host. The table renders indicators and selection from this value but never changes it.                                                                                                                                                            |
+| `sortChange`       | `OutputEmitterRef<TableSortState \| null>` | —       | Emitted when the user selects a new sort in the header menu or the dialog. `null` means "Not Sorted". Not emitted when the selection matches `sortState`. Not emitted when `sortState` changes externally.                                                                                |
+| `sortSettingsOpen` | `model<boolean>`                           | `false` | Two-way binding for the sort settings dialog. The host sets it to `true` to open the dialog; the component sets it back to `false` on close. As an Angular Element, the change event is `sortSettingsOpenChange`. To open the dialog from a web component host, use `openSortSettings()`. |
+| `sortTexts`        | `Partial<TableSortTexts>`                  | `{}`    | Overrides for the English default labels. All fields are optional. Unset fields fall back to `'Not Sorted'`, `'Sort Ascending'` and `'Sort Descending'`.                                                                                                                                  |
 
-### Making a column sortable
+### Make a DeclarativeTable column sortable (`columnSettings.sortable`)
 
-Add `columnSettings.sortable: true` to any `TableFieldDefinition` that has a string `property`. The `property` becomes the sort key sent in `sortChange`. Grouped columns may also be sortable.
+To make a `DeclarativeTable` column sortable, add `columnSettings.sortable: true` to a `TableFieldDefinition` that has a string `property`. The `property` becomes the sort key sent in `sortChange`. Grouped columns can also be sortable.
 
 ```ts
 columns: TableFieldDefinition[] = [
@@ -421,28 +468,39 @@ columns: TableFieldDefinition[] = [
 ];
 ```
 
-If no column is sortable, no sort UI is rendered and existing tables are unaffected.
+If no column is sortable, `DeclarativeTable` renders no sort UI, and existing tables are unaffected.
 
-### Header menu
+### DeclarativeTable sort header menu (Sort Ascending, Sort Descending)
 
-The header cell of the **currently sorted** (non-grouped) column gains `interactive=""` and `aria-haspopup="menu"`. Clicking it opens a small `ui5-menu` anchored to that cell with two items:
+In `DeclarativeTable` server-side sorting, the header cell of the **currently sorted** (non-grouped) column gets `interactive=""` and `aria-haspopup="menu"`. Clicking that header cell opens a small `ui5-menu`, anchored to the cell, with two items:
 
 - **Sort Ascending** (`data-testid="generic-table-sort-ascending"`)
 - **Sort Descending** (`data-testid="generic-table-sort-descending"`)
 
-Selecting either emits `sortChange` with the current property and the chosen direction. If the selection matches the current `sortState`, nothing is emitted.
+Selecting either item emits `sortChange` with the current property and the chosen direction. If the selection matches the current `sortState`, nothing is emitted.
 
-### Sort settings dialog
+### DeclarativeTable sort settings dialog (openSortSettings, sortSettingsOpen)
 
-A `ui5-view-settings-dialog` (`data-testid="generic-table-sort-settings-dialog"`) is rendered (but not opened) whenever sortable columns exist. Open it by setting `sortSettingsOpen` to `true`. On the `mfp-wc-declarative-table` web component call `table.openSortSettings()` instead: Angular Elements ignores a repeated `sortSettingsOpen = true` write after the dialog has closed internally.
+In `DeclarativeTable` server-side sorting, a `ui5-view-settings-dialog` (`data-testid="generic-table-sort-settings-dialog"`) is rendered, but not opened, whenever sortable columns exist.
 
-The dialog lists a **"Not Sorted"** item (`data-testid="generic-table-sort-item-none"`) followed by one item per sortable property (`data-testid="generic-table-sort-item-{property}"`). The currently active sort property is pre-selected; "Not Sorted" is selected when no sort is active or when `sortState.property` is not a sortable column; confirming "Not Sorted" in that case does not emit.
+- **Open the dialog in Angular:** set `sortSettingsOpen` to `true`.
+- **Open the dialog on the `mfp-wc-declarative-table` web component:** call `table.openSortSettings()` instead. Angular Elements ignores a repeated `sortSettingsOpen = true` write after the dialog has closed internally.
 
-The dialog's title, OK/Cancel/Reset buttons, "Sort Order" and "By" labels, and the "Ascending"/"Descending" radio labels come from UI5's built-in i18n; they cannot be customised through this component.
+The dialog lists a **"Not Sorted"** item (`data-testid="generic-table-sort-item-none"`), followed by one item per sortable property (`data-testid="generic-table-sort-item-{property}"`). The currently active sort property is pre-selected. "Not Sorted" is pre-selected in two cases:
 
-On **confirm** the component emits `sortChange` with the selected property and direction, or `null` for "Not Sorted". On **close without confirm** (Esc or Cancel), `sortSettingsOpen` is set to `false` and the dialog element is replaced, so the next open always starts from the applied sort (not any uncommitted in-dialog clicks).
+- no sort is active, or
+- `sortState.property` is not a sortable column.
 
-### Angular example
+In both cases, confirming the pre-selected "Not Sorted" item does not emit `sortChange`.
+
+The dialog's title, the OK, Cancel and Reset buttons, the "Sort Order" and "By" labels, and the "Ascending" and "Descending" radio labels come from UI5's built-in i18n. You cannot customise them through `DeclarativeTable`.
+
+- On **confirm**, the component emits `sortChange` with the selected property and direction, or `null` for "Not Sorted".
+- On **close without confirm** (Esc or Cancel), `sortSettingsOpen` is set to `false` and the dialog element is replaced. The next open therefore always starts from the applied sort, not from any unconfirmed selections in the dialog.
+
+### Angular example of DeclarativeTable server-side sorting
+
+This Angular example binds `sortState`, `sortSettingsOpen` and `sortChange` on `<mfp-declarative-table>` and opens the sort settings dialog from a button:
 
 ```ts
 @Component({
@@ -474,41 +532,48 @@ export class MyComponent {
 
 ---
 
-## Pagination
+## DeclarativeTable pagination and load more (loadMode, hasMore, pager)
 
-When `hasMore` is `true` a load-more trigger appears at the bottom of the table. The trigger behaviour is controlled by `loadMode`:
+When `hasMore` is `true`, `DeclarativeTable` shows a load-more trigger at the bottom of the table. The trigger is left out in these cases:
 
-- `loadMode: 'button'` (default) — a button labelled with `loadMoreButtonText` is shown. Clicking it fires `loadMoreResources`.
-- `loadMode: 'scroll'` — loading is triggered automatically as the user scrolls. Set `height` to constrain the table height and enable scroll detection.
-- `loadMode: 'pager'` — provide `totalItemsCount` and (optionally) `currentPage`; `paginationLimit` sets the page size. Numbered controls and navigation arrows appear only when the total spans more than one page. They are hidden for zero or single-page results and when `totalItemsCount` is omitted. Navigating fires `pageChange` with the 1-based page number.
+- `loadMode` is `'pager'`
+- `appearance` is `'card'`
+- `loading` is `true`
+- `error` is set
 
-A page-size selector is always present.
+The `loadMode` input controls how loading is triggered:
 
-### Scrolling and the sticky header
+- `loadMode: 'button'` (default): a button labelled with `loadMoreButtonText` is shown. Clicking it fires `loadMoreResources`.
+- `loadMode: 'scroll'`: loading starts automatically as the user scrolls. Set `height` to constrain the table height and enable scroll detection.
+- `loadMode: 'pager'`: provide `totalItemsCount` and, optionally, `currentPage`. `paginationLimit` sets the page size. Numbered controls and navigation arrows appear only when the total spans more than one page. They are hidden when there are zero results or only one page, and when `totalItemsCount` is omitted. Navigating fires `pageChange` with the 1-based page number.
 
-The component lays itself out as a column: the `ui5-table` sits above the page-size/count footer. By default it is **content-sized** — the table grows with its rows, so a load-more click makes it taller and the load-more trigger always sits directly under the last row.
+The page-size selector is shown in the table footer. The footer is not rendered when `appearance` is `'card'`. It is also hidden in the error state and while the first load is in progress.
 
-Set `height` to constrain it instead. The `ui5-table` then scrolls its data rows inside that height, while the column header row and the footer stay put.
+### DeclarativeTable scrolling, height and the sticky header row
 
-`height` sizes the `ui5-table` box alone — the page-size footer sits below it — so a standalone table given `height: 200` renders about 244 px tall with its default `2.75rem` (44 px) footer. Override `--mfp_tableCardBarHeight` to change the footer's minimum height. [`DeclarativeTableCard`](./declarative-table-card.md#contentheight--fitting-a-fixed-height-slot) does that arithmetic for you when it is given a `contentHeight`, which is how a table card fits a dashboard tile.
+`DeclarativeTable` lays itself out as a column: the `ui5-table` sits above the footer with the page-size selector and the item count. By default, the table is **content-sized**: it grows with its rows. A load-more click makes it taller, and the load-more trigger always sits directly under the last row.
 
-The header row is sticky in both cases; where the table does not scroll that has no visible effect. Earlier versions made it sticky only for `loadMode: 'scroll'` **and** a set `height`, which left the column headers scrolling out of view whenever the table scrolled for any other reason.
+To constrain the table instead, set the `height` input. The `ui5-table` then scrolls its data rows inside that height, while the column header row and the footer stay in place.
 
-## Resource shape
+`height` sizes only the `ui5-table` box; the page-size footer sits below it. A standalone table with `height: 200` therefore renders about 244 px tall with its default `2.75rem` (44 px) footer. Override `--mfp_tableCardBarHeight` to change the footer's minimum height. When [`DeclarativeTableCard`](./declarative-table-card.md#fit-the-declarativetablecard-into-a-fixed-height-slot-with-contentheight) is given a `contentHeight`, it does this calculation for you. This is how a table card fits a dashboard tile.
 
-Any plain object works as a resource. Three optional fields control table behaviour:
+The header row is sticky whether or not `height` is set. When the table does not scroll, this has no visible effect. Earlier versions made the header row sticky only when `loadMode` was `'scroll'` **and** `height` was set. Whenever the table scrolled for any other reason, the column headers scrolled out of view.
 
-| Field            | Type      | Description                                                                  |
-| ---------------- | --------- | ---------------------------------------------------------------------------- |
-| `id`             | `string`  | Default `trackByPath` target; used as the row identity key unless overridden |
-| `isAvailable`    | `boolean` | When `false`, the row is rendered as non-interactive                         |
-| `accessibleName` | `string`  | Accessible label attached to the row element                                 |
+## DeclarativeTable resource shape (id, isAvailable, accessibleName)
+
+Any plain object works as a resource in the `resources` input of `DeclarativeTable`. Three optional fields control table behaviour:
+
+| Field            | Type      | Description                                                                                                                     |
+| ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | `string`  | Default `trackByPath` target. Used as the row identity key unless `trackByPath` is overridden.                                  |
+| `isAvailable`    | `boolean` | When `false`, the row is rendered as non-interactive                                                                            |
+| `accessibleName` | `string`  | Not bound to the row. Used as the accessible name and tooltip of the `'alert'` icon and of disabled buttons in resource fields. |
 
 ---
 
-## `TableErrorConfig`
+## DeclarativeTable error state configuration (`TableErrorConfig`)
 
-Controls the content of the error illustrated message shown when `error` is set.
+`TableErrorConfig` controls the content of the error illustrated message that `DeclarativeTable` shows when the `error` input is set.
 
 ```ts
 interface TableErrorConfig {
@@ -520,7 +585,7 @@ interface TableErrorConfig {
 }
 ```
 
-**Examples:**
+**Examples of the DeclarativeTable `error` input:**
 
 ```ts
 // Generic error — no retry
@@ -536,7 +601,7 @@ error = {
   message: 'You do not have permission to view this resource.',
 };
 
-// Generic error with all fields
+// Generic error with status, title, message and retry
 error = {
   status: 500,
   title: 'Failed to load data',
@@ -547,27 +612,27 @@ error = {
 
 ---
 
-## Test IDs
+## DeclarativeTable test IDs for E2E tests (`data-testid`)
 
-All interactive elements carry `data-testid` attributes for reliable E2E targeting. See [docs/test-ids.md](./test-ids.md) for the full naming convention.
+All interactive elements of `DeclarativeTable` carry `data-testid` attributes for reliable E2E targeting. See [docs/test-ids.md](./test-ids.md) for the full naming convention.
 
-| Element               | `data-testid`                               | Notes                                                          |
-| --------------------- | ------------------------------------------- | -------------------------------------------------------------- |
-| Table element         | `generic-table`                             |                                                                |
-| Header cell           | `generic-table-header-{column}`             | `column` = `group.name` or `property`                          |
-| Row                   | `generic-table-row-{i}`                     | `i` = 0-based index                                            |
-| Cell (simple column)  | `generic-table-cell-{i}-{property}`         |                                                                |
-| Cell (grouped column) | `generic-table-cell-{i}-{group}`            | `group` = `group.name`                                         |
-| Group sub-value       | `generic-table-cell-{i}-{group}-{property}` |                                                                |
-| No-data state         | `generic-table-view-nodata`                 | Shown when `resources` is empty                                |
-| Error state           | `generic-table-view-error`                  | Shown when `error` is set                                      |
-| Error title           | `generic-table-error-title`                 | Shown when `error.title` is set                                |
-| Retry button          | `generic-table-retry`                       | Shown when `error.withRetryButton` is true                     |
-| Load-more trigger     | `generic-table-growing`                     | Shown when `hasMore` is true                                   |
-| Page-size select      | `generic-table-pagination-select`           | Always present                                                 |
-| Sort menu             | `generic-table-sort-menu`                   | Present when any column has `columnSettings.sortable: true`    |
-| Ascending menu item   | `generic-table-sort-ascending`              | Inside the sort menu                                           |
-| Descending menu item  | `generic-table-sort-descending`             | Inside the sort menu                                           |
-| Sort dialog           | `generic-table-sort-settings-dialog`        | Present when any column has `columnSettings.sortable: true`    |
-| "Not Sorted" item     | `generic-table-sort-item-none`              | Inside the sort dialog; always first                           |
-| Sort option item      | `generic-table-sort-item-{property}`        | `property` = column property; one per unique sortable property |
+| Element               | `data-testid`                               | Notes                                                                                                                                       |
+| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table element         | `generic-table`                             |                                                                                                                                             |
+| Header cell           | `generic-table-header-{column}`             | `column` = `group.name` or `property`                                                                                                       |
+| Row                   | `generic-table-row-{i}`                     | `i` = 0-based index                                                                                                                         |
+| Cell (simple column)  | `generic-table-cell-{i}-{property}`         |                                                                                                                                             |
+| Cell (grouped column) | `generic-table-cell-{i}-{group}`            | `group` = `group.name`                                                                                                                      |
+| Group sub-value       | `generic-table-cell-{i}-{group}-{property}` |                                                                                                                                             |
+| No-data state         | `generic-table-view-nodata`                 | Shown when `resources` is empty                                                                                                             |
+| Error state           | `generic-table-view-error`                  | Shown when `error` is set                                                                                                                   |
+| Error title           | `generic-table-error-title`                 | Shown when `error.title` is set                                                                                                             |
+| Retry button          | `generic-table-retry`                       | Shown when `error.withRetryButton` is true                                                                                                  |
+| Load-more trigger     | `generic-table-growing`                     | Shown when `hasMore` is true. Left out when `loadMode` is `'pager'`, when `appearance` is `'card'`, while loading, and when `error` is set. |
+| Page-size select      | `generic-table-pagination-select`           | Not rendered when `appearance` is `'card'`. Hidden in the error state and while the first load is in progress.                              |
+| Sort menu             | `generic-table-sort-menu`                   | Present when any column has `columnSettings.sortable: true`                                                                                 |
+| Ascending menu item   | `generic-table-sort-ascending`              | Inside the sort menu                                                                                                                        |
+| Descending menu item  | `generic-table-sort-descending`             | Inside the sort menu                                                                                                                        |
+| Sort dialog           | `generic-table-sort-settings-dialog`        | Present when any column has `columnSettings.sortable: true`                                                                                 |
+| "Not Sorted" item     | `generic-table-sort-item-none`              | Inside the sort dialog; always first                                                                                                        |
+| Sort option item      | `generic-table-sort-item-{property}`        | `property` = column property; one per unique sortable property                                                                              |
