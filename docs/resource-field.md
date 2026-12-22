@@ -1,8 +1,8 @@
 # ResourceField
 
-A standalone field renderer that displays a single field value from a resource object. Supports eight display modes (plain text, secret, boolean icon, link, tooltip, alert, image, button, tag), conditional CSS rules, value mapping, static CSS overrides, a copy-to-clipboard button, and a label badge mode. Used internally by `DeclarativeTable` and available for direct use in custom layouts.
+`ResourceField` is a standalone field renderer from `@openmfp/ngx` that displays a single field value from a resource object. It supports nine display modes: plain text (the default) plus the eight `uiSettings.displayAs` modes secret, boolean icon, link, tooltip, alert, image, button and tag. It also supports conditional CSS rules, value mapping, static CSS overrides, a copy-to-clipboard button, and a label badge mode. `DeclarativeTable` uses `ResourceField` internally, and you can also use it directly in custom layouts.
 
-## Tags
+## ResourceField component selector (mfp-resource-field)
 
 | Usage             | Tag                    |
 | ----------------- | ---------------------- |
@@ -12,7 +12,9 @@ A standalone field renderer that displays a single field value from a resource o
 
 ---
 
-## Usage as an Angular component
+## Use ResourceField as an Angular component
+
+Import `ResourceField` from `@openmfp/ngx`, add it to the `imports` of your component, and bind a `FieldDefinition` and a resource to `<mfp-resource-field>`:
 
 ```ts
 import { ResourceField } from '@openmfp/ngx';
@@ -40,9 +42,9 @@ export class MyComponent {
 
 ---
 
-## API
+## ResourceField API
 
-### Inputs
+### ResourceField inputs
 
 | Input             | Type                       | Required | Default | Description                                                                                          |
 | ----------------- | -------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------- |
@@ -50,11 +52,13 @@ export class MyComponent {
 | `resource`        | `GenericResource`          | no       | —       | The data object from which the field value is resolved                                               |
 | `permissions`     | `Record<string, string[]>` | no       | —       | Per-row permission map keyed by `resource.id`. Used to evaluate `fieldDefinition.requirePermission`. |
 
-### Outputs / Events
+### ResourceField outputs and events (buttonClick)
 
 | Event         | Payload                            | Description                                             |
 | ------------- | ---------------------------------- | ------------------------------------------------------- |
 | `buttonClick` | `ResourceFieldButtonClickEvent<T>` | Fires when the cell is rendered as a button and clicked |
+
+The `buttonClick` payload of `ResourceField` has this shape:
 
 ```ts
 interface ResourceFieldButtonClickEvent<T extends GenericResource> {
@@ -66,7 +70,9 @@ interface ResourceFieldButtonClickEvent<T extends GenericResource> {
 
 ---
 
-## Field definition (`FieldDefinition`)
+## ResourceField field definition (`FieldDefinition`)
+
+The `fieldDefinition` input of `ResourceField` takes a `FieldDefinition` object:
 
 ```ts
 interface FieldDefinition {
@@ -83,16 +89,16 @@ interface FieldDefinition {
 }
 ```
 
-### Resolving the field value
+### How ResourceField resolves the field value (jsonPathExpression, property, propertyField, value)
 
-Values are resolved in this order:
+`ResourceField` resolves the field value from the `FieldDefinition` in this order:
 
 1. `jsonPathExpression` — evaluated as a JSONPath query against the resource (e.g. `$.spec.containers[0].image`)
 2. `property` — dot-notation path; a `$.` prefix is added automatically if missing
 3. `propertyField` — accesses `resource[property][propertyField.key]` with optional transforms
 4. `value` — static string, used when the resource yields no value
 
-**Examples:**
+**Examples of FieldDefinition value resolution:**
 
 ```ts
 // Simple dot-notation
@@ -108,9 +114,9 @@ Values are resolved in this order:
 { property: 'status.message', value: 'N/A' }
 ```
 
-### `PropertyField` transforms
+### ResourceField `PropertyField` transforms (uppercase, lowercase, capitalize, encode, decode)
 
-Transforms are applied left to right.
+The `transform` list of a `PropertyField` in a ResourceField `FieldDefinition` is applied left to right.
 
 | Transform    | Effect                   |
 | ------------ | ------------------------ |
@@ -126,9 +132,9 @@ Transforms are applied left to right.
 
 ---
 
-## Display modes (`uiSettings.displayAs`)
+## ResourceField display modes (`uiSettings.displayAs`)
 
-By default the cell renders its value as plain text. Use `uiSettings.displayAs` to change the rendering:
+By default `ResourceField` renders the cell value as plain text. Set `uiSettings.displayAs` in the `FieldDefinition` to change the rendering:
 
 | `displayAs`  | Renders as                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -142,31 +148,31 @@ By default the cell renders its value as plain text. Use `uiSettings.displayAs` 
 | `'button'`   | Action button (requires `buttonSettings`)                                                                                       |
 | `'tag'`      | One `<ui5-tag>` chip per value (split by `tagSettings.valueSeparator`, default `','`); also accepts an array of values          |
 
-### Secret
+### ResourceField secret display mode (`displayAs: 'secret'`)
 
-Renders the value as asterisks with a show/hide toggle icon.
+With `uiSettings.displayAs: 'secret'`, `ResourceField` renders the value as asterisks with a show/hide toggle icon.
 
 ```ts
 { property: 'spec.token', uiSettings: { displayAs: 'secret' } }
 ```
 
-### Boolean icon
+### ResourceField boolean icon display mode (`displayAs: 'boolIcon'`)
 
-Renders a positive (check) or negative (X) SAP UI5 icon when the string value is `"true"` or `"false"`. Falls through to plain text when the value is neither.
+With `uiSettings.displayAs: 'boolIcon'`, `ResourceField` renders a positive (check) or negative (X) SAP UI5 icon when the string value is `"true"` or `"false"`. When the value is neither, it falls through to plain text.
 
 ```ts
 { property: 'status.ready', uiSettings: { displayAs: 'boolIcon' } }
 ```
 
-### Link
+### ResourceField link display mode (`displayAs: 'link'` and `linkSettings`)
 
-Renders the field value as a clickable `<ui5-link>`. The visible link text defaults to the field value; override it with `linkSettings.text`. The `href` is determined as follows:
+With `uiSettings.displayAs: 'link'`, `ResourceField` renders the field value as a clickable `<ui5-link>`. The visible link text defaults to the field value; override it with `linkSettings.text`. The `href` is determined as follows:
 
 - When `linkSettings.link` is provided, it is used as an href template. `{{path}}` placeholders (dot-notation) are replaced with values from the resource.
-  - After substitution, if the resulting href is an **absolute URL with a protocol** (e.g. `https://`, `mailto:`) it is used as-is.
+  - After substitution, if the resulting href is an **absolute URL with a protocol** (e.g. `https://`, `mailto:`), it is used as-is.
   - Otherwise the resulting href is **resolved against the current page URL** (`window.location.href`) using the standard URL algorithm. The current URL is treated as a directory (a trailing slash is appended before resolution):
-    - A leading `/` resolves from the **origin root** (e.g. `/andrian/accounts` on `http://sub.localhost:4300/home/accounts` → `http://sub.localhost:4300/andrian/accounts`).
-    - No leading slash is **appended to the current path** (e.g. `andrian/accounts` on `http://sub.localhost:4300/home/accounts` → `http://sub.localhost:4300/home/accounts/andrian/accounts`).
+    - A path with a leading `/` resolves from the **origin root** (e.g. `/andrian/accounts` on `http://sub.localhost:4300/home/accounts` → `http://sub.localhost:4300/andrian/accounts`).
+    - A path without a leading `/` is **appended to the current path** (e.g. `andrian/accounts` on `http://sub.localhost:4300/home/accounts` → `http://sub.localhost:4300/home/accounts/andrian/accounts`).
   - An empty string after substitution is returned as-is (no resolution).
 - When `linkSettings` is omitted, the field value itself is used as the `href`.
 
@@ -222,11 +228,11 @@ Renders the field value as a clickable `<ui5-link>`. The visible link text defau
 }
 ```
 
-Unresolved placeholders (path not found on resource) are replaced with an empty string.
+Unresolved placeholders in a `linkSettings.link` template (path not found on the resource) are replaced with an empty string.
 
-### Tooltip
+### ResourceField tooltip display mode (`displayAs: 'tooltip'` and `tooltipIcon`)
 
-Renders a SAP UI5 info icon whose tooltip text is the field value. The icon defaults to `hint`; override it with `tooltipIcon`.
+With `uiSettings.displayAs: 'tooltip'`, `ResourceField` renders a SAP UI5 info icon whose tooltip text is the field value. The icon defaults to `hint`; override it with `uiSettings.tooltipIcon`.
 
 ```ts
 {
@@ -238,25 +244,25 @@ Renders a SAP UI5 info icon whose tooltip text is the field value. The icon defa
 }
 ```
 
-### Alert
+### ResourceField alert display mode (`displayAs: 'alert'`)
 
-Renders a Critical-design `alert` icon when the value is falsy. Renders nothing when the value is truthy.
+With `uiSettings.displayAs: 'alert'`, `ResourceField` renders a Critical-design `alert` icon when the value is falsy. It renders nothing when the value is truthy.
 
 ```ts
 { property: 'status.error', uiSettings: { displayAs: 'alert' } }
 ```
 
-### Image
+### ResourceField image display mode (`displayAs: 'img'`)
 
-Renders an `<img>` element with the value as its `src`. Nothing is rendered when the value is absent.
+With `uiSettings.displayAs: 'img'`, `ResourceField` renders an `<img>` element with the value as its `src`. Nothing is rendered when the value is absent.
 
 ```ts
 { property: 'spec.iconUrl', uiSettings: { displayAs: 'img' } }
 ```
 
-### Button
+### ResourceField button display mode (`displayAs: 'button'` and `buttonSettings`)
 
-Renders a `<ui5-button>`. A `buttonClick` event fires with `{ event, field, resource }` when clicked.
+With `uiSettings.displayAs: 'button'`, `ResourceField` renders a `<ui5-button>` configured by `uiSettings.buttonSettings`. When the button is clicked, the `buttonClick` output fires with `{ event, field, resource }`.
 
 ```ts
 {
@@ -273,9 +279,9 @@ Renders a `<ui5-button>`. A `buttonClick` event fires with `{ event, field, reso
 }
 ```
 
-### Tags
+### ResourceField tag display mode (`displayAs: 'tag'` and `tagSettings`)
 
-Renders each value as a `<ui5-tag>` chip. String values are split by `tagSettings.valueSeparator` (default `','`); array values each become a separate chip. Empty segments are filtered out automatically.
+With `uiSettings.displayAs: 'tag'`, `ResourceField` renders each value as a `<ui5-tag>` chip. String values are split by `tagSettings.valueSeparator` (default `','`); each array value becomes a separate chip. Empty segments are filtered out automatically.
 
 ```ts
 // Comma-separated string → three chips
@@ -305,9 +311,9 @@ Renders each value as a `<ui5-tag>` chip. String values are split by `tagSetting
 
 ---
 
-## Permission gating (`requirePermission`)
+## ResourceField permission gating (`requirePermission` and `permissions`)
 
-A field can be hidden unless a specific verb is granted for the current row. Set `requirePermission` to the verb name and supply a `permissions` map on the parent table or directly on the component.
+`ResourceField` can hide a field unless a specific verb is granted for the current row. Set `requirePermission` in the `FieldDefinition` to the verb name, and supply a `permissions` map on the parent table or directly on the `mfp-resource-field` component.
 
 ```ts
 // Only render this field when 'delete' is granted for the row
@@ -338,7 +344,7 @@ const permissions = {
 };
 ```
 
-**Semantics (fail-closed):**
+**Semantics of `requirePermission` in ResourceField (fail-closed):**
 
 | Condition                                                 | Rendered?             |
 | --------------------------------------------------------- | --------------------- |
@@ -349,13 +355,13 @@ const permissions = {
 | `requirePermission` set, `permissions` input not provided | No                    |
 | `requirePermission` set, `resource` has no `id`           | No                    |
 
-When using `DeclarativeTable` or `DeclarativeTableCard`, pass the map to their `permissions` input — it is threaded down to every `mfp-resource-field` automatically.
+When you use `DeclarativeTable` or `DeclarativeTableCard`, pass the map to their `permissions` input. It is threaded down to every `mfp-resource-field` automatically.
 
 ---
 
-## Copy button
+## ResourceField copy-to-clipboard button (`withCopyButton`)
 
-Add a copy-to-clipboard icon to any cell regardless of `displayAs`:
+To add a copy-to-clipboard icon to any `ResourceField` cell, regardless of `displayAs`, set `uiSettings.withCopyButton: true`:
 
 ```ts
 { property: 'metadata.uid', uiSettings: { withCopyButton: true } }
@@ -365,9 +371,9 @@ The icon appears beside the rendered value. Clicking it writes the resolved valu
 
 ---
 
-## Conditional cell styling (`cssRules`)
+## ResourceField conditional cell styling (`cssRules` and `cssCustomization`)
 
-Apply inline styles to the cell when its value meets a condition:
+Use `uiSettings.cssRules` to apply inline styles to a `ResourceField` cell when its value meets a condition:
 
 ```ts
 {
@@ -384,7 +390,9 @@ Apply inline styles to the cell when its value meets a condition:
 
 Available conditions: `equals`, `notEquals`, `greaterThan`, `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`, `contains`.
 
-`cssCustomization` applies static styles unconditionally and is merged on top of any matching `cssRules`:
+### Static ResourceField cell styles with `cssCustomization`
+
+`uiSettings.cssCustomization` applies static styles unconditionally. The styles of matching `cssRules` are merged on top of `cssCustomization`, so a matching `cssRules` style overrides the same property set in `cssCustomization`.
 
 ```ts
 uiSettings: {
@@ -396,9 +404,9 @@ uiSettings: {
 
 ---
 
-## Value rules (`valueRules`)
+## ResourceField value mapping (`valueRules`)
 
-Map the field's raw value to a display string. The first matching rule wins; when no rule matches the raw value is shown unchanged.
+Use `uiSettings.valueRules` to map the raw field value of a `ResourceField` cell to a display string. The first matching value rule wins; when no rule matches, the raw value is shown unchanged. The example combines `valueRules` with `cssRules`:
 
 ```ts
 {
@@ -420,13 +428,13 @@ Map the field's raw value to a display string. The first matching rule wins; whe
 
 ---
 
-## Sub-components
+## ResourceField sub-components (BooleanValue, LinkValue, SecretValue, TagListValue)
 
-`ResourceField` composes four internal components that are also exported from the public API and can be used independently.
+`ResourceField` composes four internal components. They are also exported from the public API of `@openmfp/ngx` and can be used independently.
 
-### `BooleanValue`
+### `BooleanValue` sub-component of ResourceField
 
-Renders a positive or negative SAP UI5 icon for a boolean value.
+`BooleanValue` renders a positive or negative SAP UI5 icon for a boolean value.
 
 ```ts
 import { BooleanValue } from '@openmfp/ngx';
@@ -437,9 +445,9 @@ import { BooleanValue } from '@openmfp/ngx';
 | `boolValue` | `boolean` | yes      | `true` → check icon, `false` → X icon       |
 | `testId`    | `string`  | no       | `data-testid` attribute on the icon element |
 
-### `LinkValue`
+### `LinkValue` sub-component of ResourceField
 
-Renders a URL string as a `<ui5-link>` that stops click propagation.
+`LinkValue` renders a URL string as a `<ui5-link>` that stops click propagation.
 
 ```ts
 import { LinkValue } from '@openmfp/ngx';
@@ -451,9 +459,9 @@ import { LinkValue } from '@openmfp/ngx';
 | `displayValue` | `string` | no       | Override text shown as the link label. Falls back to `urlValue` when absent |
 | `testId`       | `string` | no       | `data-testid` attribute on the link element                                 |
 
-### `SecretValue`
+### `SecretValue` sub-component of ResourceField
 
-Renders a value as masked asterisks or as plain text, controlled by `isVisible`.
+`SecretValue` renders a value as masked asterisks or as plain text, controlled by `isVisible`.
 
 ```ts
 import { SecretValue } from '@openmfp/ngx';
@@ -465,11 +473,11 @@ import { SecretValue } from '@openmfp/ngx';
 | `isVisible` | `boolean` | no       | `false` (default) shows asterisks; `true` reveals the plain text |
 | `testId`    | `string`  | no       | `data-testid` attribute on the wrapper element                   |
 
-The masked form renders `*` repeated to the same length as `value` (minimum 8 characters when the value is empty).
+The masked form of `SecretValue` repeats `*` once per character of `value`. When `value` is empty, 8 asterisks are shown.
 
-### `TagListValue`
+### `TagListValue` sub-component of ResourceField
 
-Renders an array of strings as `<ui5-tag>` chips in a wrapping flex container.
+`TagListValue` renders an array of strings as `<ui5-tag>` chips in a wrapping flex container.
 
 ```ts
 import { TagListValue } from '@openmfp/ngx';
@@ -483,7 +491,9 @@ import { TagListValue } from '@openmfp/ngx';
 
 ---
 
-## Types
+## ResourceField types (UiSettings, LinkSettings, TagSettings, ButtonSettings, CssRule, ValueRule, RuleCondition)
+
+These are the TypeScript types used by the `FieldDefinition` of `ResourceField`:
 
 ```ts
 interface UiSettings {
@@ -516,8 +526,8 @@ interface LinkSettings {
    * After substitution:
    * - An absolute URL (e.g. `https://…`, `mailto:…`) is used as-is.
    * - A relative path is resolved against `window.location.href` (treated as
-   *   a directory): a leading `/` resolves from the origin root; no leading
-   *   slash is appended to the current path.
+   *   a directory): a path with a leading `/` resolves from the origin root;
+   *   a path without a leading `/` is appended to the current path.
    *
    * When omitted, the field value is used as the href.
    */
@@ -579,7 +589,7 @@ type RuleCondition =
 
 ---
 
-## Test IDs
+## ResourceField test IDs (`data-testid`)
 
 `ResourceField` derives its test ID from `fieldDefinition.property` at runtime. See [docs/test-ids.md](./test-ids.md) for the full naming convention.
 
@@ -596,7 +606,7 @@ type RuleCondition =
 | Copy icon        | `resource-field-{property}-copy`          | `uiSettings.withCopyButton: true`                       |
 | Tag list         | `resource-field-{property}-tags`          | `displayAs: 'tag'`                                      |
 
-**Example** — a field `{ property: 'status.ready', uiSettings: { displayAs: 'boolIcon' } }` on a resource where the value is `"true"` produces:
+**Example of ResourceField test IDs:** a field `{ property: 'status.ready', uiSettings: { displayAs: 'boolIcon' } }` on a resource where the value is `"true"` produces:
 
 ```html
 <span data-testid="resource-field-status.ready">
@@ -604,4 +614,4 @@ type RuleCondition =
 </span>
 ```
 
-The `testId` input on sub-components (`BooleanValue`, `LinkValue`, `SecretValue`, `TagListValue`) is the mechanism `ResourceField` uses to set these suffixed IDs. When using sub-components directly, pass the full desired `data-testid` value as the `testId` input.
+`ResourceField` sets these suffixed IDs through the `testId` input of its sub-components (`BooleanValue`, `LinkValue`, `SecretValue`, `TagListValue`). When you use the sub-components directly, pass the full `data-testid` value you want as the `testId` input.
