@@ -37,10 +37,11 @@ import {
   TABLE_RESOURCES,
 } from './pods-table.config';
 import { StoryGrowingCard } from './story-growing-card.component';
+import { StoryLanguageChangeMount } from './story-language-change-mount.component';
 import { StoryPagedTableCard } from './story-paged-table-card.component';
 import { StoryServiceListCard } from './story-service-list-card.component';
 import { SUBACCOUNTS_LIST_INPUTS } from './subaccounts-list.config';
-import type { Meta, StoryObj } from '@storybook/angular';
+import { type Meta, type StoryObj, moduleMetadata } from '@storybook/angular';
 import { action } from 'storybook/actions';
 
 Dashboard.registerAngularComponents([
@@ -423,6 +424,15 @@ type Story = StoryObj<Dashboard>;
 // ---------------------------------------------------------------------------
 
 export const Default: Story = {};
+
+/** Closed dialogs must stay hidden when mounted during a language change. */
+export const MountDuringLanguageChange: Story = {
+  decorators: [moduleMetadata({ imports: [StoryLanguageChangeMount] })],
+  render: (args) => ({
+    props: args,
+    template: `<mfp-story-language-change-mount [config]="config" [cards]="cards" [availableCards]="availableCards" />`,
+  }),
+};
 
 export const WithSubheader: Story = {
   render: (args) => ({

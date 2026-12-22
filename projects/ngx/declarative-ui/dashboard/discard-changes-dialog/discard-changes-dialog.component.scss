@@ -2,6 +2,11 @@
   display: contents;
 }
 
+// Keep the closed dialog hidden until UI5 sets `popover` on it.
+ui5-dialog:not([open]):not(:popover-open) {
+  display: none;
+}
+
 .discard-changes-dialog {
   &__header {
     display: flex;
