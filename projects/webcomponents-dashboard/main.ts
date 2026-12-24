@@ -11,6 +11,8 @@ import { setTheme } from '@ui5/webcomponents-base/dist/config/Theme.js';
 import '@ui5/webcomponents-theming/dist/Assets.js';
 import '@ui5/webcomponents/dist/generated/json-imports/Themes.js';
 
+export { toDashboardLayout } from '@openmfp/webcomponents/declarative-ui/dashboard';
+
 ignoreCustomElements('mfp');
 
 type OpenUI5Localization = {
