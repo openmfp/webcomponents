@@ -132,6 +132,17 @@ describe('webcomponents-dashboard/main.ts', () => {
     });
   });
 
+  describe('exports', () => {
+    it('exports toDashboardLayout from the library', async () => {
+      await importMain();
+      const main = await import('./main');
+      const library =
+        await import('@openmfp/webcomponents/declarative-ui/dashboard');
+
+      expect(main.toDashboardLayout).toBe(library.toDashboardLayout);
+    });
+  });
+
   describe('theme sync with OpenUI5', () => {
     it('does nothing when sap.ui.require is unavailable', async () => {
       await importMain();
