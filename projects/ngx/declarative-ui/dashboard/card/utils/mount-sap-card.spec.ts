@@ -29,6 +29,8 @@ function makeCfg(overrides: Partial<CardConfig> = {}): CardConfig {
     id: 'card-1',
     component: 'my.sap.App',
     type: 'sap-ui',
+    shownByDefault: true,
+    addable: true,
     ...overrides,
   };
 }

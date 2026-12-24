@@ -22,23 +22,18 @@ import {
       </ui5-button>
     </div>
     @if (mounted()) {
-      <mfp-dashboard
-        [availableCards]="availableCards()"
-        [cards]="shownCards()"
-        [config]="config()"
-      />
+      <mfp-dashboard [cardCatalog]="shownCatalog()" [config]="config()" />
     }
   `,
 })
 export class StoryLanguageChangeMount implements OnDestroy {
   readonly config = input<DashboardConfig>({});
-  readonly cards = input<CardConfig[]>([]);
-  readonly availableCards = input<CardConfig[]>([]);
+  readonly cardCatalog = input<CardConfig[]>([]);
   readonly delay = input(2000);
 
   protected readonly mounted = signal(false);
   // Empty until the language change ends, like a dashboard still loading.
-  protected readonly shownCards = signal<CardConfig[]>([]);
+  protected readonly shownCatalog = signal<CardConfig[]>([]);
 
   private readonly holdLanguageChange = () =>
     new Promise<void>((resolve) => setTimeout(resolve, this.delay()));
@@ -54,10 +49,10 @@ export class StoryLanguageChangeMount implements OnDestroy {
 
   protected remount(): void {
     this.mounted.set(false);
-    this.shownCards.set([]);
+    this.shownCatalog.set([]);
     // Toggle so every remount is a real language change.
     void setLanguage(getLanguage() === 'en-US' ? 'en' : 'en-US').then(() => {
-      this.shownCards.set(this.cards());
+      this.shownCatalog.set(this.cardCatalog());
     });
     setTimeout(() => {
       this.mounted.set(true);

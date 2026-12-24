@@ -63,6 +63,24 @@ export interface CardConfig {
   label?: string;
   size?: CardSize;
   componentTemplate?: CardTemplateConfig;
+  shownByDefault: boolean;
+  addable: boolean;
+}
+
+export interface CardPlacement {
+  id: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  size?: CardSize;
+}
+
+export interface DashboardLayout {
+  version: 1;
+  cards: CardPlacement[];
+  removed: string[];
+  removedSections: string[];
 }
 
 export interface DashboardCardContent {
