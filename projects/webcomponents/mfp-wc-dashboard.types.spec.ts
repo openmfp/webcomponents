@@ -5,6 +5,7 @@ import type {
   AfterRequest,
   ButtonSettings,
   CardConfig,
+  CardPlacement,
   CardSize,
   CardStatus,
   CardStatusState,
@@ -13,6 +14,7 @@ import type {
   DashboardButtonsSettings,
   DashboardConfig,
   DashboardI18nKey,
+  DashboardLayout,
   DashboardTranslations,
   DataFetchData,
   DataFetchLastUpdated,
@@ -39,6 +41,10 @@ describe('mfp-wc-dashboard.d.ts', () => {
     expectTypeOf<Wc.CardConfig>().toEqualTypeOf<CardConfig>();
     expectTypeOf<Wc.MountCfg>().toEqualTypeOf<MountCfg>();
     expectTypeOf<Wc.SectionConfig>().toEqualTypeOf<SectionConfig>();
+    expectTypeOf<Wc.CardPlacement>().toEqualTypeOf<CardPlacement>();
+    expectTypeOf<Wc.DashboardLayout>().toEqualTypeOf<DashboardLayout>();
+    expectTypeOf<CardConfig['shownByDefault']>().toEqualTypeOf<boolean>();
+    expectTypeOf<CardConfig['addable']>().toEqualTypeOf<boolean>();
     expectTypeOf<
       Extract<
         keyof NonNullable<CardConfig['componentTemplate']>,
@@ -67,12 +73,15 @@ describe('mfp-wc-dashboard.d.ts', () => {
     expectTypeOf<Element['sections']>().toEqualTypeOf<
       ReturnType<Dashboard['sections']>
     >();
-    expectTypeOf<Element['cards']>().toEqualTypeOf<
-      ReturnType<Dashboard['cards']>
+    expectTypeOf<Element['cardCatalog']>().toEqualTypeOf<
+      ReturnType<Dashboard['cardCatalog']>
     >();
-    expectTypeOf<Element['availableCards']>().toEqualTypeOf<
-      ReturnType<Dashboard['availableCards']>
+    expectTypeOf<Element['savedLayout']>().toEqualTypeOf<
+      ReturnType<Dashboard['savedLayout']>
     >();
+    expectTypeOf<
+      Extract<keyof Element | keyof Dashboard, 'cards' | 'availableCards'>
+    >().toBeNever();
     expectTypeOf<Element['customActions']>().toEqualTypeOf<
       ReturnType<Dashboard['customActions']>
     >();
@@ -202,6 +211,9 @@ describe('mfp-wc-dashboard.d.ts', () => {
     expectTypeOf<Events['saved']>().toEqualTypeOf<
       CustomEvent<OutputPayload<Dashboard['saved']>>
     >();
+    expectTypeOf<
+      OutputPayload<Dashboard['saved']>
+    >().toEqualTypeOf<DashboardLayout>();
     expectTypeOf<Events['actionButtonClick']>().toEqualTypeOf<
       CustomEvent<OutputPayload<Dashboard['actionButtonClick']>>
     >();

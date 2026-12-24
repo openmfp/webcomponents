@@ -36,7 +36,7 @@ export class EditCardsDialog {
   protected readonly i18n = inject(DashboardI18nService);
   protected readonly i18nKeys = DASHBOARD_I18N_KEYS;
 
-  availableCards = input<CardConfig[]>([]);
+  cardCatalog = input<CardConfig[]>([]);
   addedCardsIds = input<Set<string>>(new Set());
   open = input<boolean>(false);
 
@@ -47,13 +47,17 @@ export class EditCardsDialog {
 
   private readonly language = signal(getLocale().getLanguage());
 
+  private readonly addableCards = computed(() =>
+    this.cardCatalog().filter((card) => card.addable),
+  );
+
   protected readonly sortedCards = computed(() => {
     const collator = new Intl.Collator(this.language(), {
       numeric: true,
       sensitivity: 'base',
     });
     const addedIds = this.addedCardsIds();
-    return [...this.availableCards()].sort(
+    return [...this.addableCards()].sort(
       (a, b) =>
         Number(addedIds.has(a.id)) - Number(addedIds.has(b.id)) ||
         collator.compare(this.cardLabel(a), this.cardLabel(b)),
@@ -72,7 +76,7 @@ export class EditCardsDialog {
     effect(() => {
       if (this.open()) {
         const initial = new Set(
-          this.availableCards()
+          this.addableCards()
             .filter((ac) => this.addedCardsIds().has(ac.id))
             .map((ac) => ac.id),
         );
@@ -143,12 +147,12 @@ export class EditCardsDialog {
   }
 
   confirmSave(): void {
-    const availableIds = new Set(this.availableCards().map((ac) => ac.id));
-    const added = this.availableCards().filter(
+    const addableIds = new Set(this.addableCards().map((ac) => ac.id));
+    const added = this.addableCards().filter(
       (ac) => this.selectedIds().has(ac.id) && !this.addedCardsIds().has(ac.id),
     );
     const removed = [...this.addedCardsIds()].filter(
-      (id) => availableIds.has(id) && !this.selectedIds().has(id),
+      (id) => addableIds.has(id) && !this.selectedIds().has(id),
     );
     this.confirm.emit({ added, removed });
   }

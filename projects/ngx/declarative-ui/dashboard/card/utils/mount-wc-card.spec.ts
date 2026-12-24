@@ -59,7 +59,13 @@ function makeRenderer(): Renderer2 {
 }
 
 function makeCfg(overrides: Partial<CardConfig> = {}): CardConfig {
-  return { id: 'card-1', component: 'demo-widget', ...overrides };
+  return {
+    id: 'card-1',
+    component: 'demo-widget',
+    shownByDefault: true,
+    addable: true,
+    ...overrides,
+  };
 }
 
 describe('mountWcCard', () => {

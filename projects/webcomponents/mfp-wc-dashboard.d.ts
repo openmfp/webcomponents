@@ -5,7 +5,7 @@
  * Import from the `@openmfp/webcomponents/dashboard` subpath:
  *
  * ```ts
- * import type { DashboardConfig, CardConfig } from '@openmfp/webcomponents/dashboard';
+ * import type { DashboardConfig, CardConfig, DashboardLayout } from '@openmfp/webcomponents/dashboard';
  * ```
  *
  * The `HTMLElementTagNameMap` augmentation below means that
@@ -108,6 +108,24 @@ export interface CardConfig {
   label?: string;
   size?: CardSize;
   componentTemplate?: CardTemplateConfig;
+  shownByDefault: boolean;
+  addable: boolean;
+}
+
+export interface CardPlacement {
+  id: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  size?: CardSize;
+}
+
+export interface DashboardLayout {
+  version: 1;
+  cards: CardPlacement[];
+  removed: string[];
+  removedSections: string[];
 }
 
 export interface DashboardCardContent {
@@ -254,12 +272,6 @@ export type DashboardTranslations = Record<DashboardI18nKey, string>;
 // Event payload types
 // ---------------------------------------------------------------------------
 
-/** Payload of the `saved` custom event. */
-export interface DashboardSavedDetail {
-  sections: SectionConfig[];
-  cards: CardConfig[];
-}
-
 /** Payload of the `actionButtonClick` custom event. */
 export interface DashboardActionButtonClickDetail {
   event: MouseEvent;
@@ -274,7 +286,7 @@ export interface DashboardCardActionDetail {
 /** Typed event map for `<mfp-wc-dashboard>`. */
 export interface MfpWcDashboardEventMap {
   /** Emitted when the user saves edits in the dashboard edit mode. */
-  saved: CustomEvent<DashboardSavedDetail>;
+  saved: CustomEvent<DashboardLayout>;
   /** Emitted when a custom action button from the `customActions` input is clicked. */
   actionButtonClick: CustomEvent<DashboardActionButtonClickDetail>;
   /** Emitted whenever the unsaved-changes state flips — `true` when the user first makes an unsaved edit, `false` after save/discard. */
@@ -315,11 +327,9 @@ export declare class MfpWcDashboardElement extends HTMLElement {
   /** Named sections displayed above the loose-card grid. */
   sections: SectionConfig[];
 
-  /** All cards currently placed in sections or the loose-card grid. */
-  cards: CardConfig[];
+  cardCatalog: CardConfig[];
 
-  /** Card catalogue: the cards the user may add via the Edit Cards dialog. Loose cards in `cards` are merged with the entry of the same id; loose cards without an entry are not rendered. */
-  availableCards: CardConfig[];
+  savedLayout: DashboardLayout | null;
 
   beforeCardRequest?: (
     request: Request,
