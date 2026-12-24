@@ -128,6 +128,19 @@ export interface DashboardLayout {
   removedSections: string[];
 }
 
+export interface DashboardSavedPayload2x {
+  cards: Pick<
+    CardConfig,
+    'id' | 'sectionId' | 'x' | 'y' | 'w' | 'h' | 'size'
+  >[];
+  sections: Pick<SectionConfig, 'id'>[];
+}
+
+export declare function toDashboardLayout(
+  saved: DashboardSavedPayload2x,
+  current: { cardCatalog: CardConfig[]; sections: SectionConfig[] },
+): DashboardLayout;
+
 export interface DashboardCardContent {
   onCardSearch?(query: string): void;
   onCardAction?(key: string): void;

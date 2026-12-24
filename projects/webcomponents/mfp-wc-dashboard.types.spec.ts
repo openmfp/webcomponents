@@ -15,6 +15,7 @@ import type {
   DashboardConfig,
   DashboardI18nKey,
   DashboardLayout,
+  DashboardSavedPayload2x,
   DashboardTranslations,
   DataFetchData,
   DataFetchLastUpdated,
@@ -30,6 +31,7 @@ import type {
   ModalSettings,
   MountCfg,
   SectionConfig,
+  toDashboardLayout,
 } from '@openmfp/webcomponents/declarative-ui';
 
 type OutputPayload<T> = T extends OutputEmitterRef<infer P> ? P : never;
@@ -204,6 +206,21 @@ describe('mfp-wc-dashboard.d.ts', () => {
         'errorTitle' | 'errorMessage' | 'retryButtonText'
       >
     >().toBeNever();
+  });
+
+  it('declares toDashboardLayout and its stored 2.x payload type like the library', () => {
+    expectTypeOf<Wc.DashboardSavedPayload2x>().toEqualTypeOf<DashboardSavedPayload2x>();
+    expectTypeOf<typeof Wc.toDashboardLayout>().toEqualTypeOf<
+      typeof toDashboardLayout
+    >();
+  });
+
+  it('accepts a stored 2.x saved payload whose cards have no 3.0 flags', () => {
+    type Stored2xCard = Omit<CardConfig, 'shownByDefault' | 'addable'>;
+    expectTypeOf<{
+      cards: Stored2xCard[];
+      sections: SectionConfig[];
+    }>().toExtend<Wc.DashboardSavedPayload2x>();
   });
 
   it('types the events like the dashboard outputs', () => {
