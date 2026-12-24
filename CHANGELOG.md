@@ -9,6 +9,12 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [2.4.2] - 2026-12-24
+
+### Bug Fixes
+
+- _(dashboard)_ Keep closed dialogs hidden on page load (#483)
+
 ## [2.4.1] - 2026-12-15
 
 ### Features
