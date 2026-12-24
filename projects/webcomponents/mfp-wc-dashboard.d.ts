@@ -108,26 +108,40 @@ export interface CardConfig {
   label?: string;
   size?: CardSize;
   componentTemplate?: CardTemplateConfig;
+  /** Shows the card to users without a saved layout, and to users whose saved layout neither places nor removes it or its section. */
   shownByDefault: boolean;
+  /** Lists the card in the Edit Cards dialog and gives it a remove button. */
   addable: boolean;
 }
 
+/** Where one card of the catalog is on the dashboard. A value that is omitted falls back to the catalog entry. */
 export interface CardPlacement {
+  /** `id` of a `cardCatalog` entry. */
   id: string;
+  /** Starting column index of a loose card. */
   x?: number;
+  /** Starting row index of a loose card. */
   y?: number;
+  /** Column span of a loose card. */
   w?: number;
+  /** Row span of a loose card. */
   h?: number;
+  /** Card size of a loose card in z-flow. */
   size?: CardSize;
 }
 
+/** The user's layout: emitted by `saved` and passed back as `savedLayout`. Holds ids and numbers only. */
 export interface DashboardLayout {
   version: 1;
+  /** The cards on the dashboard, in order. Section cards carry only `id`. */
   cards: CardPlacement[];
+  /** Ids of `shownByDefault` cards the user removed. */
   removed: string[];
+  /** Ids of sections the user removed. */
   removedSections: string[];
 }
 
+/** A `{ sections, cards }` payload stored from a 2.x `saved` event. */
 export interface DashboardSavedPayload2x {
   cards: Pick<
     CardConfig,
@@ -136,6 +150,7 @@ export interface DashboardSavedPayload2x {
   sections: Pick<SectionConfig, 'id'>[];
 }
 
+/** Converts a payload stored from a 2.x `saved` event into a `DashboardLayout`. */
 export declare function toDashboardLayout(
   saved: DashboardSavedPayload2x,
   current: { cardCatalog: CardConfig[]; sections: SectionConfig[] },
@@ -298,7 +313,7 @@ export interface DashboardCardActionDetail {
 
 /** Typed event map for `<mfp-wc-dashboard>`. */
 export interface MfpWcDashboardEventMap {
-  /** Emitted when the user saves edits in the dashboard edit mode. */
+  /** Emitted with the user's layout when the user saves edits in the dashboard edit mode. */
   saved: CustomEvent<DashboardLayout>;
   /** Emitted when a custom action button from the `customActions` input is clicked. */
   actionButtonClick: CustomEvent<DashboardActionButtonClickDetail>;
@@ -340,8 +355,10 @@ export declare class MfpWcDashboardElement extends HTMLElement {
   /** Named sections displayed above the loose-card grid. */
   sections: SectionConfig[];
 
+  /** Every card the app offers, in sections and in the grid. Card content always comes from here. */
   cardCatalog: CardConfig[];
 
+  /** The user's layout, as emitted by `saved`. `null` shows every card with `shownByDefault: true`. */
   savedLayout: DashboardLayout | null;
 
   beforeCardRequest?: (
