@@ -4,13 +4,15 @@ import type { CardConfig } from '../dashboard/models';
 import { Component, Input } from '@angular/core';
 import type { Meta, StoryObj } from '@storybook/angular';
 
-const AVAILABLE_CARDS: CardConfig[] = [
+const CARD_CATALOG: CardConfig[] = [
   {
     id: 'whats-new',
     component: 'mfp-whats-new',
     label: "What's New",
     w: 3,
     h: 3,
+    shownByDefault: false,
+    addable: true,
   },
   {
     id: 'recently-visited',
@@ -18,6 +20,8 @@ const AVAILABLE_CARDS: CardConfig[] = [
     label: 'Recently Visited',
     w: 4,
     h: 1,
+    shownByDefault: false,
+    addable: true,
   },
 ];
 
@@ -28,7 +32,7 @@ const AVAILABLE_CARDS: CardConfig[] = [
     <ui5-button (click)="open = true">Open Dialog</ui5-button>
     <mfp-edit-cards-dialog
       [addedCardsIds]="addedComponents"
-      [availableCards]="availableCards"
+      [cardCatalog]="cardCatalog"
       [open]="open"
       (cancelled)="open = false"
       (confirm)="onConfirm($event)"
@@ -42,7 +46,7 @@ const AVAILABLE_CARDS: CardConfig[] = [
   providers: [DashboardI18nService],
 })
 class EditCardsDialogStory {
-  @Input() availableCards: CardConfig[] = AVAILABLE_CARDS;
+  @Input() cardCatalog: CardConfig[] = CARD_CATALOG;
   @Input() addedComponents: Set<string> = new Set<string>();
 
   open = false;
@@ -72,7 +76,7 @@ const meta: Meta<EditCardsDialogStory> = {
     layout: 'padded',
   },
   argTypes: {
-    availableCards: { control: 'object' },
+    cardCatalog: { control: 'object' },
     addedComponents: { control: false },
   },
 };
@@ -82,21 +86,21 @@ type Story = StoryObj<EditCardsDialogStory>;
 
 export const NoneAdded: Story = {
   args: {
-    availableCards: AVAILABLE_CARDS,
+    cardCatalog: CARD_CATALOG,
     addedComponents: new Set<string>(),
   },
 };
 
 export const SomeAdded: Story = {
   args: {
-    availableCards: AVAILABLE_CARDS,
+    cardCatalog: CARD_CATALOG,
     addedComponents: new Set(['whats-new']),
   },
 };
 
 export const AllAdded: Story = {
   args: {
-    availableCards: AVAILABLE_CARDS,
-    addedComponents: new Set(AVAILABLE_CARDS.map((c) => c.id)),
+    cardCatalog: CARD_CATALOG,
+    addedComponents: new Set(CARD_CATALOG.map((c) => c.id)),
   },
 };
