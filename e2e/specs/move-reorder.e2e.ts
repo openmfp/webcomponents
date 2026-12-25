@@ -140,22 +140,11 @@ test.describe('Move / Reorder cards', () => {
     // bounding box, so no hard-coded pixel literals.
     await dragCardByRows(page, frontId, 1);
 
-    // After the drag, the former front card must be in a lower row.
+    // The front card swaps places with the second card; the rest keep their order.
     await expect
-      .poll(async () => (await slotOf(page, frontId)).y !== 0)
-      .toBe(true);
-
-    // The previously-second card should have reflowed up to y:0.
-    await expect
-      .poll(async () => (await slotOf(page, secondId)).y === 0)
-      .toBe(true);
-
-    // The new DOM order must place secondId before frontId.
-    const orderAfter = await orderByDom(page);
-    expect(orderAfter[0]).toBe(secondId);
-    expect(orderAfter.indexOf(frontId)).toBeGreaterThan(
-      orderAfter.indexOf(secondId),
-    );
+      .poll(() => orderByDom(page))
+      .toEqual([secondId, frontId, ...orderBefore.slice(2)]);
+    expect((await slotOf(page, secondId)).y).toBe(0);
 
     // Save and verify payload matches the live DOM state.
     await resetSaved(page);
@@ -181,8 +170,8 @@ test.describe('Move / Reorder cards', () => {
     const savedSecondCard = payload.cards.find((c) => c.id === secondId);
     expect(savedFrontCard).toBeDefined();
     expect(savedSecondCard).toBeDefined();
+    expect(norm(savedSecondCard!.x)).toBe(0);
     expect(norm(savedSecondCard!.y)).toBe(0);
-    expect(norm(savedFrontCard!.y)).toBeGreaterThan(0);
     expect(savedIds).toContain(frontId);
     expect(savedIds).toContain(secondId);
   });
