@@ -12,6 +12,7 @@ import { type DashboardTranslations, EN_DEFAULTS } from '../dashboard/i18n';
 import {
   CARD_SIZES,
   type DashboardConfig,
+  type DashboardLayout,
   type SectionConfig,
 } from '../dashboard/models';
 import { DataFetchList } from '../data-fetch-list';
@@ -436,6 +437,14 @@ export const MountDuringLanguageChange: Story = {
     props: args,
     template: `<mfp-story-language-change-mount [cardCatalog]="cardCatalog" [config]="config" />`,
   }),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '**Remount during language change** mounts the dashboard while a UI5 language change is still running; closed dialogs must stay hidden. **Switch language** reassigns `cardCatalog` with German labels and `i18n` with German texts. Enter edit mode, drag a card, then switch: the card stays where you put it, and switching without other edits shows no **Unsaved Changes** badge, because edit mode compares only the layout. Open Edit Cards to see the translated labels.',
+      },
+    },
+  },
 };
 
 export const WithSubheader: Story = {
@@ -510,6 +519,45 @@ export const EmptyStateWithSections: Story = {
       description: {
         story:
           'The empty state tracks cards selected from Edit Cards, including cards placed inside sections. Here the app-provided "Recently accessed services" cards have `addable: false`, so the empty state appears below the populated section. Selecting a card from Edit Cards hides it.',
+      },
+    },
+  },
+};
+
+const SAVED_LAYOUT: DashboardLayout = {
+  version: 1,
+  cards: [
+    ...RAS_CARDS.map((card) => ({ id: card.id })),
+    { id: 'favorites', x: 0, y: 0, w: 6, h: 20 },
+    { id: 'table-pods', x: 0, y: 20, w: 12, h: 45 },
+  ],
+  removed: ['whats-new'],
+  removedSections: [],
+};
+
+export const SavedLayout: Story = {
+  args: {
+    savedLayout: SAVED_LAYOUT,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "The user's `savedLayout` is combined with the same `cardCatalog` as the Default story. The user moved **Favorites** to the top and removed **What's New**, which stays hidden although it has `shownByDefault: true`. **Service Status** is in neither `cards` nor `removed`, like a card the app added after the user saved, so it appears at its catalog placement. Labels and inputs come from the catalog, the layout holds only ids and positions.",
+      },
+    },
+  },
+};
+
+export const FixedCards: Story = {
+  args: {
+    sections: [{ ...SECTIONS[0], editable: true }],
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The "Recently accessed services" cards have `shownByDefault: true, addable: false`: the app supplies them, and the user cannot remove them one by one. Enter edit mode: the section is editable and has a remove button, its cards have none, and the loose cards with `addable: true` do. Edit Cards does not list the fixed cards.',
       },
     },
   },
