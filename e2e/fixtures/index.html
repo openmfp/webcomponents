@@ -66,8 +66,8 @@
         //   e2e-e  size=s  -> span=4  (move / reorder target)
         //   e2e-g  size=s  -> span=4  (plain card, ensures ≥2 rows)
         //   e2e-h  size=s  -> span=4  (plain card, ensures ≥3 rows)
-        //   e2e-f  size=s             -> availableCards ONLY -> add flow
-        //   e2e-i  size=s             -> availableCards ONLY -> multi-add flow
+        //   e2e-f  size=s             -> shownByDefault: false -> add flow
+        //   e2e-i  size=s             -> shownByDefault: false -> multi-add flow
         //
         // zFlowOrder is set explicitly so z-flow uses this order directly
         // (hasZFlowOrder() skips position-based re-seeding). Layout at 12 cols:
@@ -92,6 +92,8 @@
           x: 0,
           y: 0,
           label: id,
+          shownByDefault: true,
+          addable: true,
         });
 
         const SIZES_DATASET =
@@ -111,12 +113,10 @@
               card('e2e-h', 's', 6), // w=4 at 12 cols
             ];
 
-        // The dashboard takes everything but the layout (x, y, w, h, size) of a
-        // loose card from its catalogue entry, so every card on the board is
-        // listed here, zFlowOrder included. Available-only cards have no
-        // predetermined order — zFlowOrder is assigned when they are added to front.
-        const AVAILABLE_CARDS = CARDS.map((card) => ({ ...card }));
-        AVAILABLE_CARDS.push({
+        // Cards with shownByDefault: false have no predetermined order —
+        // zFlowOrder is assigned when they are added to front.
+        const CARD_CATALOG = [...CARDS];
+        CARD_CATALOG.push({
           id: 'e2e-f',
           type: 'wc',
           component: 'div',
@@ -126,8 +126,10 @@
           x: 0,
           y: 0,
           label: 'e2e-f',
+          shownByDefault: false,
+          addable: true,
         });
-        AVAILABLE_CARDS.push({
+        CARD_CATALOG.push({
           id: 'e2e-i',
           type: 'wc',
           component: 'div',
@@ -137,6 +139,8 @@
           x: 0,
           y: 0,
           label: 'e2e-i',
+          shownByDefault: false,
+          addable: true,
         });
 
         const el = document.getElementById('dash');
@@ -147,14 +151,25 @@
           title: 'E2E Harness',
           description: 'Deterministic z-flow dataset for Playwright.',
         };
-        el.cards = CARDS;
-        el.availableCards = AVAILABLE_CARDS;
+        const PERSIST = new URLSearchParams(location.search).has('persist');
+        const LAYOUT_KEY = 'mfp-e2e-layout';
+        el.cardCatalog = PERSIST
+          ? CARD_CATALOG.map(({ zFlowOrder, ...hostCard }) => hostCard)
+          : CARD_CATALOG;
+        if (PERSIST) {
+          el.savedLayout = JSON.parse(
+            sessionStorage.getItem(LAYOUT_KEY) ?? 'null',
+          );
+        }
 
-        // Expose the latest saved payload for assertions. Tests reset this
+        // Expose the latest saved layout for assertions. Tests reset this
         // before saving, then poll for it to reappear.
         window.__mfpSaved = null;
         el.addEventListener('saved', (e) => {
           window.__mfpSaved = e.detail;
+          if (PERSIST) {
+            sessionStorage.setItem(LAYOUT_KEY, JSON.stringify(e.detail));
+          }
         });
 
         // Drag placeholder observability. The grey "origin" placeholder is
