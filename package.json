@@ -91,7 +91,7 @@
     },
     "handlebars": "^4.7.10",
     "http-proxy-middleware": "4.2.2",
-    "i18next": "27.2.13",
+    "i18next": "27.2.14",
     "nodemon": {
       "minimatch": "11.0.18"
     },
