@@ -210,7 +210,7 @@
           }
         </div>
 
-        @if (isEmpty() && isDashboardEditable() && !loading()) {
+        @if (hasNoAddableCardShown() && isDashboardEditable() && !loading()) {
           <div class="mfp-dashboard__empty" data-testid="dashboard-empty-state">
             <div
               class="mfp-dashboard__empty-illustration"

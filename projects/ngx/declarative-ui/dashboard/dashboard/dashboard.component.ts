@@ -357,7 +357,7 @@ export class Dashboard implements OnInit, OnDestroy {
       ),
   });
 
-  protected isEmpty = computed(
+  protected hasNoAddableCardShown = computed(
     () => !this.resolvedCards().some((card) => card.addable),
   );
   protected isDashboardEditable = computed(() => this.config().editable);
