@@ -239,7 +239,7 @@ export async function dragCardByRows(
   const pitchPx = srcBox.height;
   const dstY = srcY + deltaRows * pitchPx * 1.1; // 10% overshoot → cross midpoint
 
-  // Capture the ORIGINAL gs-y BEFORE the mouse is pressed, so the poll can
+  // Capture the ORIGINAL slot BEFORE the mouse is pressed, so the poll can
   // detect the reorder. Reading AFTER the move would capture the new value and
   // the poll would never fire (always equal to itself).
   const slotBefore = await slotOf(page, id);
@@ -252,12 +252,14 @@ export async function dragCardByRows(
   });
   await page.mouse.move(srcX, dstY, { steps: 25 });
 
-  // Poll until the card's gs-y reflects the new row. This fires BEFORE mouse.up
-  // so gridstack has committed the drop position before we release.
+  // Poll until the card's slot changes. In z-flow the card can stay in its row
+  // and only change column, when it fits beside the card it moved past. This
+  // fires BEFORE mouse.up so gridstack has committed the drop position before
+  // we release.
   await expect
     .poll(async () => {
       const s = await slotOf(page, id);
-      return s.y !== slotBefore.y;
+      return s.x !== slotBefore.x || s.y !== slotBefore.y;
     })
     .toBe(true);
 
