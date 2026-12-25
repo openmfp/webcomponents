@@ -3,12 +3,15 @@ import { createApplication } from '@angular/platform-browser';
 import {
   Dashboard,
   defineDashboardElementMethods,
+  defineRemovedDashboardProperties,
 } from '@openmfp/webcomponents/declarative-ui/dashboard';
 import { ignoreCustomElements } from '@ui5/webcomponents-base/dist/IgnoreCustomElements.js';
 import { setLanguage } from '@ui5/webcomponents-base/dist/config/Language.js';
 import { setTheme } from '@ui5/webcomponents-base/dist/config/Theme.js';
 import '@ui5/webcomponents-theming/dist/Assets.js';
 import '@ui5/webcomponents/dist/generated/json-imports/Themes.js';
+
+export { toDashboardLayout } from '@openmfp/webcomponents/declarative-ui/dashboard';
 
 ignoreCustomElements('mfp');
 
@@ -62,6 +65,7 @@ function syncLanguageWithOpenUI5(): void {
   // so non-Angular consumers (UI5, plain JS, Luigi, etc.) can drive the
   // dashboard's edit-mode / unsaved-changes flow through the DOM node.
   defineDashboardElementMethods(DashboardElement);
+  defineRemovedDashboardProperties(DashboardElement);
 
   customElements.define('mfp-wc-dashboard', DashboardElement);
 

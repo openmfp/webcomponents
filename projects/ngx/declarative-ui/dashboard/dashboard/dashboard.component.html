@@ -196,7 +196,7 @@
         </div>
 
         <div class="mfp-sections-container">
-          @for (section of sections(); track section.id) {
+          @for (section of visibleSections(); track section.id) {
             <mfp-dashboard-section
               [afterCardRequest]="afterCardRequest()"
               [beforeCardRequest]="beforeCardRequest()"
@@ -210,7 +210,7 @@
           }
         </div>
 
-        @if (isEmpty() && isDashboardEditable() && !loading()) {
+        @if (hasNoAddableCardShown() && isDashboardEditable() && !loading()) {
           <div class="mfp-dashboard__empty" data-testid="dashboard-empty-state">
             <div
               class="mfp-dashboard__empty-illustration"
@@ -287,7 +287,7 @@
               [attr.data-card-size]="isZFlow() ? card.size : null"
               [attr.role]="keyboardNavigationActive() ? 'listitem' : null"
               [attr.tabindex]="keyboardNavigationActive() ? '0' : null"
-              [options]="card"
+              [options]="gridItemOptions().get(card.id) ?? card"
               (keydown)="onCardKeydown($event, card.id)"
             >
               <mfp-dashboard-card
@@ -324,7 +324,7 @@
 
 <mfp-edit-cards-dialog
   [addedCardsIds]="addedCardsIds()"
-  [availableCards]="availableCards()"
+  [cardCatalog]="editCardsCatalog()"
   [open]="cardDialogOpen()"
   (cancelled)="closeCardPanel()"
   (confirm)="onCardsEdited($event)"

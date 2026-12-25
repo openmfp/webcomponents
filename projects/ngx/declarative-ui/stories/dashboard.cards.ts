@@ -62,7 +62,42 @@ const RAS_CARD_TEMPLATES = [
   },
 ];
 
-export const RAS_CARDS: CardConfig[] = RAS_CARD_TEMPLATES.map((t, i) => ({
+export type StoryCard = Omit<CardConfig, 'shownByDefault' | 'addable'>;
+
+const PLACEMENT_KEYS = ['x', 'y', 'w', 'h', 'size'] as const;
+
+export const toCardCatalog = (
+  shown: StoryCard[],
+  addable: StoryCard[],
+): CardConfig[] => {
+  const addableById = new Map(addable.map((card) => [card.id, card]));
+  const shownIds = new Set(shown.map((card) => card.id));
+  const shownEntries = shown.flatMap((card): CardConfig[] => {
+    const entry = addableById.get(card.id);
+    if (!entry) {
+      return card.sectionId
+        ? [{ ...card, shownByDefault: true, addable: false }]
+        : [];
+    }
+    const merged: CardConfig = {
+      ...entry,
+      sectionId: card.sectionId,
+      shownByDefault: true,
+      addable: true,
+    };
+    if (!card.sectionId) delete merged.sectionId;
+    for (const key of PLACEMENT_KEYS) {
+      if (card[key] !== undefined) Object.assign(merged, { [key]: card[key] });
+    }
+    return [merged];
+  });
+  const addableOnly = addable
+    .filter((card) => !shownIds.has(card.id))
+    .map((card) => ({ ...card, shownByDefault: false, addable: true }));
+  return [...shownEntries, ...addableOnly];
+};
+
+export const RAS_CARDS: StoryCard[] = RAS_CARD_TEMPLATES.map((t, i) => ({
   id: `ras-card-${i}`,
   w: 4,
   h: 10,
@@ -72,7 +107,7 @@ export const RAS_CARDS: CardConfig[] = RAS_CARD_TEMPLATES.map((t, i) => ({
   componentInputs: { ...t },
 }));
 
-export const CARDS: CardConfig[] = [
+export const CARDS: StoryCard[] = [
   ...RAS_CARDS,
   {
     id: 'table-pods',

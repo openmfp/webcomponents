@@ -21,16 +21,29 @@ const CARD_A: CardConfig = {
   id: 'card-1',
   component: 'mfp-a',
   label: 'Card A',
+  shownByDefault: false,
+  addable: true,
 };
 const CARD_B: CardConfig = {
   id: 'card-2',
   component: 'mfp-b',
   label: 'Card B',
+  shownByDefault: false,
+  addable: true,
+};
+const FIXED_CARD: CardConfig = {
+  id: 'fixed-card',
+  component: 'mfp-fixed',
+  label: 'Fixed Card',
+  shownByDefault: true,
+  addable: false,
 };
 const SECTION_CARD: CardConfig = {
   id: 'section-card-1',
   component: 'mfp-section',
   sectionId: 'section-1',
+  shownByDefault: false,
+  addable: true,
 };
 
 describe('EditCardsDialog', () => {
@@ -46,7 +59,7 @@ describe('EditCardsDialog', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('open', true);
-      fixture.componentRef.setInput('availableCards', []);
+      fixture.componentRef.setInput('cardCatalog', []);
       fixture.detectChanges();
 
       const list = root(fixture).querySelector('ui5-list') as
@@ -59,7 +72,7 @@ describe('EditCardsDialog', () => {
     it('initialises selectedIds from addedCardsIds when the dialog opens', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('addedCardsIds', new Set(['card-1']));
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
@@ -71,7 +84,7 @@ describe('EditCardsDialog', () => {
     it('resets selectedIds to the current addedCardsIds each time the dialog opens', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('addedCardsIds', new Set(['card-1']));
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
@@ -90,7 +103,7 @@ describe('EditCardsDialog', () => {
     it('initialises to an empty set when no cards are already added', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('addedCardsIds', new Set<string>());
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
@@ -120,10 +133,27 @@ describe('EditCardsDialog', () => {
     it('lists cards sorted by label, falling back to the component name', () => {
       const { fixture } = setup();
 
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'c', component: 'mfp-c', label: 'Charlie' },
-        { id: 'no-label', component: 'bravo-component' },
-        { id: 'a', component: 'mfp-a', label: 'alpha' },
+      fixture.componentRef.setInput('cardCatalog', [
+        {
+          id: 'c',
+          component: 'mfp-c',
+          label: 'Charlie',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'no-label',
+          component: 'bravo-component',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'a',
+          component: 'mfp-a',
+          label: 'alpha',
+          shownByDefault: false,
+          addable: true,
+        },
       ]);
       fixture.detectChanges();
 
@@ -133,11 +163,35 @@ describe('EditCardsDialog', () => {
     it('lists the cards not yet on the dashboard first, each group sorted by label', () => {
       const { fixture } = setup();
 
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'delta', component: 'mfp-d', label: 'Delta' },
-        { id: 'alpha', component: 'mfp-a', label: 'Alpha' },
-        { id: 'charlie', component: 'mfp-c', label: 'Charlie' },
-        { id: 'bravo', component: 'mfp-b', label: 'Bravo' },
+      fixture.componentRef.setInput('cardCatalog', [
+        {
+          id: 'delta',
+          component: 'mfp-d',
+          label: 'Delta',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'alpha',
+          component: 'mfp-a',
+          label: 'Alpha',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'charlie',
+          component: 'mfp-c',
+          label: 'Charlie',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'bravo',
+          component: 'mfp-b',
+          label: 'Bravo',
+          shownByDefault: false,
+          addable: true,
+        },
       ]);
       fixture.componentRef.setInput(
         'addedCardsIds',
@@ -151,9 +205,21 @@ describe('EditCardsDialog', () => {
     it('keeps a card in its group while its switch is toggled', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'alpha', component: 'mfp-a', label: 'Alpha' },
-        { id: 'bravo', component: 'mfp-b', label: 'Bravo' },
+      fixture.componentRef.setInput('cardCatalog', [
+        {
+          id: 'alpha',
+          component: 'mfp-a',
+          label: 'Alpha',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'bravo',
+          component: 'mfp-b',
+          label: 'Bravo',
+          shownByDefault: false,
+          addable: true,
+        },
       ]);
       fixture.componentRef.setInput('addedCardsIds', new Set(['alpha']));
       fixture.componentRef.setInput('open', true);
@@ -169,9 +235,21 @@ describe('EditCardsDialog', () => {
     it('moves a card to the added group once it is on the dashboard', () => {
       const { fixture } = setup();
 
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'alpha', component: 'mfp-a', label: 'Alpha' },
-        { id: 'bravo', component: 'mfp-b', label: 'Bravo' },
+      fixture.componentRef.setInput('cardCatalog', [
+        {
+          id: 'alpha',
+          component: 'mfp-a',
+          label: 'Alpha',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'bravo',
+          component: 'mfp-b',
+          label: 'Bravo',
+          shownByDefault: false,
+          addable: true,
+        },
       ]);
       fixture.componentRef.setInput('addedCardsIds', new Set<string>());
       fixture.detectChanges();
@@ -186,16 +264,40 @@ describe('EditCardsDialog', () => {
     it('re-sorts when the labels change', () => {
       const { fixture } = setup();
 
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'first', component: 'mfp-a', label: 'Apple' },
-        { id: 'second', component: 'mfp-b', label: 'Banana' },
+      fixture.componentRef.setInput('cardCatalog', [
+        {
+          id: 'first',
+          component: 'mfp-a',
+          label: 'Apple',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'second',
+          component: 'mfp-b',
+          label: 'Banana',
+          shownByDefault: false,
+          addable: true,
+        },
       ]);
       fixture.detectChanges();
       expect(rowIds(fixture)).toEqual(['first', 'second']);
 
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'first', component: 'mfp-a', label: 'Zitrone' },
-        { id: 'second', component: 'mfp-b', label: 'Banane' },
+      fixture.componentRef.setInput('cardCatalog', [
+        {
+          id: 'first',
+          component: 'mfp-a',
+          label: 'Zitrone',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'second',
+          component: 'mfp-b',
+          label: 'Banane',
+          shownByDefault: false,
+          addable: true,
+        },
       ]);
       fixture.detectChanges();
 
@@ -204,9 +306,21 @@ describe('EditCardsDialog', () => {
 
     it('collates labels with the UI5 language', async () => {
       const { fixture } = setup();
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'zebra', component: 'mfp-z', label: 'Zebra' },
-        { id: 'apple', component: 'mfp-a', label: 'Äpple' },
+      fixture.componentRef.setInput('cardCatalog', [
+        {
+          id: 'zebra',
+          component: 'mfp-z',
+          label: 'Zebra',
+          shownByDefault: false,
+          addable: true,
+        },
+        {
+          id: 'apple',
+          component: 'mfp-a',
+          label: 'Äpple',
+          shownByDefault: false,
+          addable: true,
+        },
       ]);
 
       await fireLanguageChange('de');
@@ -244,7 +358,7 @@ describe('EditCardsDialog', () => {
       const emitted: { added: CardConfig[]; removed: string[] }[] = [];
 
       component.confirm.subscribe((v) => emitted.push(v));
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('addedCardsIds', new Set<string>());
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
@@ -262,7 +376,7 @@ describe('EditCardsDialog', () => {
       const emitted: { added: CardConfig[]; removed: string[] }[] = [];
 
       component.confirm.subscribe((v) => emitted.push(v));
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput(
         'addedCardsIds',
         new Set(['card-1', 'card-2']),
@@ -282,7 +396,7 @@ describe('EditCardsDialog', () => {
       const emitted: { added: CardConfig[]; removed: string[] }[] = [];
 
       component.confirm.subscribe((v) => emitted.push(v));
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('addedCardsIds', new Set(['card-1']));
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
@@ -300,7 +414,7 @@ describe('EditCardsDialog', () => {
       const emitted: { added: CardConfig[]; removed: string[] }[] = [];
 
       component.confirm.subscribe((v) => emitted.push(v));
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('addedCardsIds', new Set(['card-1']));
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
@@ -311,12 +425,12 @@ describe('EditCardsDialog', () => {
       expect(emitted[0].removed).toEqual([]);
     });
 
-    it('does not include cards outside availableCards (e.g. section cards) in removed', () => {
+    it('does not include cards outside cardCatalog in removed', () => {
       const { fixture, component } = setup();
       const emitted: { added: CardConfig[]; removed: string[] }[] = [];
 
       component.confirm.subscribe((v) => emitted.push(v));
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput(
         'addedCardsIds',
         new Set(['card-1', SECTION_CARD.id]),
@@ -336,7 +450,7 @@ describe('EditCardsDialog', () => {
       const emitted: { added: CardConfig[]; removed: string[] }[] = [];
 
       component.confirm.subscribe((v) => emitted.push(v));
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('addedCardsIds', new Set(['card-1']));
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
@@ -349,6 +463,47 @@ describe('EditCardsDialog', () => {
     });
   });
 
+  describe('addable cards', () => {
+    it('lists only the catalog entries with addable: true', () => {
+      const { fixture } = setup();
+
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, FIXED_CARD]);
+      fixture.componentRef.setInput('open', true);
+      fixture.detectChanges();
+
+      expect(
+        root(fixture).querySelector(
+          '[data-testid="dashboard-edit-cards-row-card-1"]',
+        ),
+      ).not.toBeNull();
+      expect(
+        root(fixture).querySelector(
+          '[data-testid="dashboard-edit-cards-row-fixed-card"]',
+        ),
+      ).toBeNull();
+      expect(root(fixture).textContent).not.toContain('Fixed Card');
+    });
+
+    it('never reports a non-addable card in added or removed', () => {
+      const { fixture, component } = setup();
+      const emitted: { added: CardConfig[]; removed: string[] }[] = [];
+
+      component.confirm.subscribe((v) => emitted.push(v));
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, FIXED_CARD]);
+      fixture.componentRef.setInput('addedCardsIds', new Set([FIXED_CARD.id]));
+      fixture.componentRef.setInput('open', true);
+      fixture.detectChanges();
+
+      expect(component.selectedIds().has(FIXED_CARD.id)).toBe(false);
+      component.toggle(CARD_A.id);
+      component.toggle(FIXED_CARD.id);
+      component.confirmSave();
+
+      expect(emitted[0].added.map((card) => card.id)).toEqual([CARD_A.id]);
+      expect(emitted[0].removed).toEqual([]);
+    });
+  });
+
   describe('cancel', () => {
     it('emits cancelled when the cancel button is clicked', () => {
       const { fixture, component } = setup();
@@ -356,7 +511,7 @@ describe('EditCardsDialog', () => {
 
       component.cancelled.subscribe(() => emitted++);
       fixture.componentRef.setInput('open', true);
-      fixture.componentRef.setInput('availableCards', []);
+      fixture.componentRef.setInput('cardCatalog', []);
       fixture.detectChanges();
 
       const buttons = root(fixture).querySelectorAll('ui5-button');
@@ -371,7 +526,7 @@ describe('EditCardsDialog', () => {
 
       component.cancelled.subscribe(() => emitted++);
       fixture.componentRef.setInput('open', true);
-      fixture.componentRef.setInput('availableCards', []);
+      fixture.componentRef.setInput('cardCatalog', []);
       fixture.detectChanges();
 
       const dialog = root(fixture).querySelector('ui5-dialog');
@@ -404,7 +559,7 @@ describe('EditCardsDialog', () => {
     it('renders one list item per available card', () => {
       const { fixture } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -414,7 +569,7 @@ describe('EditCardsDialog', () => {
     it('renders the card label as the item text', () => {
       const { fixture } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A]);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -423,9 +578,14 @@ describe('EditCardsDialog', () => {
 
     it('falls back to component name when label is absent', () => {
       const { fixture } = setup();
-      const card: CardConfig = { id: 'c1', component: 'mfp-fallback' };
+      const card: CardConfig = {
+        id: 'c1',
+        component: 'mfp-fallback',
+        shownByDefault: false,
+        addable: true,
+      };
 
-      fixture.componentRef.setInput('availableCards', [card]);
+      fixture.componentRef.setInput('cardCatalog', [card]);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -435,7 +595,7 @@ describe('EditCardsDialog', () => {
     it('shows the Save and Cancel buttons', () => {
       const { fixture } = setup();
 
-      fixture.componentRef.setInput('availableCards', []);
+      fixture.componentRef.setInput('cardCatalog', []);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -461,7 +621,7 @@ describe('EditCardsDialog', () => {
     it('moves focus from one switch to the next on Tab', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -479,7 +639,7 @@ describe('EditCardsDialog', () => {
     it('hands focus from the last switch to the first footer button on Tab', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -498,7 +658,7 @@ describe('EditCardsDialog', () => {
     it('moves focus to the previous switch on Shift+Tab', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -516,7 +676,7 @@ describe('EditCardsDialog', () => {
     it('lets Shift+Tab fall through on the first switch so the dialog focus trap can wrap', () => {
       const { fixture, component } = setup();
 
-      fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+      fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
       fixture.componentRef.setInput('open', true);
       fixture.detectChanges();
 
@@ -532,7 +692,7 @@ describe('EditCardsDialog', () => {
 
   it('has no automatically-detectable accessibility violations', async () => {
     const { fixture } = setup();
-    fixture.componentRef.setInput('availableCards', [CARD_A, CARD_B]);
+    fixture.componentRef.setInput('cardCatalog', [CARD_A, CARD_B]);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
 

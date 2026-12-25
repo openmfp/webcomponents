@@ -78,6 +78,8 @@ function makeCfg(overrides: Partial<CardConfig> = {}): CardConfig {
     id: 'card-1',
     component: 'mfp-test-angular-card',
     type: 'angular',
+    shownByDefault: true,
+    addable: true,
     ...overrides,
   };
 }

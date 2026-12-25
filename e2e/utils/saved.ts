@@ -10,8 +10,10 @@ export interface SavedCard {
 }
 
 export interface SavedPayload {
-  sections: unknown[];
+  version: 1;
   cards: SavedCard[];
+  removed: string[];
+  removedSections: string[];
 }
 
 /**
@@ -34,8 +36,8 @@ export async function saveEdit(page: Page): Promise<void> {
 }
 
 /**
- * Poll for the saved payload captured from the `saved` CustomEvent
- * (e.detail = { sections, cards }).
+ * Poll for the saved layout captured from the `saved` CustomEvent
+ * (e.detail = DashboardLayout).
  */
 export async function readSaved(page: Page): Promise<SavedPayload> {
   await expect

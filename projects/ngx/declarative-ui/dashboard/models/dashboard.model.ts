@@ -63,6 +63,32 @@ export interface CardConfig {
   label?: string;
   size?: CardSize;
   componentTemplate?: CardTemplateConfig;
+  shownByDefault: boolean;
+  addable: boolean;
+}
+
+export interface CardPlacement {
+  id: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  size?: CardSize;
+}
+
+export interface DashboardLayout {
+  version: 1;
+  cards: CardPlacement[];
+  removed: string[];
+  removedSections: string[];
+}
+
+export interface DashboardSavedPayload2x {
+  cards: Pick<
+    CardConfig,
+    'id' | 'sectionId' | 'x' | 'y' | 'w' | 'h' | 'size'
+  >[];
+  sections: Pick<SectionConfig, 'id'>[];
 }
 
 export interface DashboardCardContent {
