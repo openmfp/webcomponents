@@ -50,9 +50,8 @@ const dashboardI18n = { ...EN_DEFAULTS, title: '', description: '' };
   standalone: true,
   template: `
     <mfp-dashboard
-      [availableCards]="cards()"
       [beforeCardRequest]="beforeRequest"
-      [cards]="cards()"
+      [cardCatalog]="cards()"
       [config]="dashboardConfig"
       [i18n]="dashboardI18n"
     />
@@ -83,6 +82,8 @@ class DataFetchTableStory {
       type: 'angular',
       component: 'mfp-data-fetch-table-card',
       size: 'm',
+      shownByDefault: true,
+      addable: true,
       componentTemplate: {
         contentScrollable: true,
         actions: [{ key: 'view-destinations', text: 'View destinations' }],

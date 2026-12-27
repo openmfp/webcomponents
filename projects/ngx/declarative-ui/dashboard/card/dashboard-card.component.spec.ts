@@ -102,6 +102,8 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
       w: 3,
@@ -117,6 +119,8 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
       w: 3,
@@ -134,6 +138,8 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
       w: 3,
@@ -174,6 +180,8 @@ describe('DashboardCard', () => {
       document.body.appendChild(grid);
       grid.appendChild(fixture.nativeElement);
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'demo-widget',
         h: 'auto',
@@ -227,6 +235,8 @@ describe('DashboardCard', () => {
     it('keeps the mounted content and only toggles contentHeight when h switches to auto and back', () => {
       const { fixture } = setup();
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'demo-widget',
         h: 20,
@@ -237,6 +247,8 @@ describe('DashboardCard', () => {
       expect(widget?.contentHeight).toBeDefined();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'demo-widget',
         h: 'auto',
@@ -246,6 +258,8 @@ describe('DashboardCard', () => {
       expect(widget?.contentHeight).toBeUndefined();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'demo-widget',
         h: 20,
@@ -259,6 +273,8 @@ describe('DashboardCard', () => {
       const fixture = setupAutoCard(95);
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'demo-widget',
         h: 20,
@@ -277,6 +293,8 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
       componentInputs: { title: 'Pods', count: 3 },
@@ -301,6 +319,8 @@ describe('DashboardCard', () => {
     const firstAfterHook = vi.fn();
     const secondAfterHook = vi.fn(async () => ({ items: [{ id: 'mapped' }] }));
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'orders',
       component: 'mfp-request-aware-widget',
       componentInputs: { data },
@@ -391,7 +411,13 @@ describe('DashboardCard', () => {
           type === CARD_TYPES.ANGULAR
             ? 'mfp-request-aware-angular-cardAfterRequest'
             : 'afterRequest';
-        const card: CardConfig = { id: 'orders', type, component: selector };
+        const card: CardConfig = {
+          id: 'orders',
+          type,
+          component: selector,
+          shownByDefault: true,
+          addable: true,
+        };
         const setHooks = (componentInputs: CardConfig['componentInputs']) => {
           fixture.componentRef.setInput('card', { ...card, componentInputs });
           fixture.detectChanges();
@@ -466,7 +492,13 @@ describe('DashboardCard', () => {
         const response = { items: [] };
         const dashboardBefore = vi.fn(() => request);
         const dashboardAfter = vi.fn(() => response);
-        const card: CardConfig = { id: 'orders', type, component: selector };
+        const card: CardConfig = {
+          id: 'orders',
+          type,
+          component: selector,
+          shownByDefault: true,
+          addable: true,
+        };
         fixture.componentRef.setInput('beforeCardRequest', dashboardBefore);
         fixture.componentRef.setInput('afterCardRequest', dashboardAfter);
         fixture.componentRef.setInput('card', card);
@@ -509,12 +541,16 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
       componentInputs: { title: 'Pods' },
     });
     fixture.detectChanges();
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'next-widget',
       componentInputs: { title: 'Services' },
@@ -534,6 +570,8 @@ describe('DashboardCard', () => {
 
     component.removeCard.subscribe(() => emitted++);
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
     });
@@ -547,10 +585,51 @@ describe('DashboardCard', () => {
     expect(emitted).toBe(1);
   });
 
+  it('hides the remove action in edit mode for a card that is not addable, keeping the edit controls row', () => {
+    const { fixture } = setup();
+
+    fixture.componentRef.setInput('card', {
+      id: 'card-1',
+      component: 'demo-widget',
+      shownByDefault: true,
+      addable: false,
+    });
+    fixture.componentRef.setInput('editMode', true);
+    fixture.detectChanges();
+
+    expect(
+      root(fixture).querySelector(
+        '[data-testid="dashboard-card-card-1-remove"]',
+      ),
+    ).toBeNull();
+    expect(root(fixture).querySelector('.remove-wrapper')).not.toBeNull();
+  });
+
+  it('shows the remove action in edit mode for an addable card', () => {
+    const { fixture } = setup();
+
+    fixture.componentRef.setInput('card', {
+      id: 'card-1',
+      component: 'demo-widget',
+      shownByDefault: false,
+      addable: true,
+    });
+    fixture.componentRef.setInput('editMode', true);
+    fixture.detectChanges();
+
+    expect(
+      root(fixture).querySelector(
+        '[data-testid="dashboard-card-card-1-remove"]',
+      ),
+    ).not.toBeNull();
+  });
+
   it('keeps only the card shell and remove action interactive in edit mode', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
     });
@@ -570,6 +649,8 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: '',
     });
@@ -583,6 +664,8 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
     });
@@ -599,6 +682,8 @@ describe('DashboardCard', () => {
     const { fixture } = setup();
 
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: '',
     });
@@ -616,6 +701,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-42',
         component: 'demo-widget',
       });
@@ -630,6 +717,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-42',
         component: '',
       });
@@ -644,6 +733,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-42',
         component: 'demo-widget',
       });
@@ -660,6 +751,8 @@ describe('DashboardCard', () => {
 
   describe('componentTemplate', () => {
     const templatedCard: CardConfig = {
+      shownByDefault: true,
+      addable: true,
       id: 'orders',
       label: 'Recent Orders',
       component: 'searchable-widget',
@@ -693,6 +786,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'orders',
         label: 'Recent Orders',
         component: 'demo-widget',
@@ -964,6 +1059,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'empty',
         label: 'Placeholder',
         component: '',
@@ -1019,6 +1116,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'my.sap.App',
         type: 'sap-ui',
@@ -1035,6 +1134,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'my.sap.App',
         type: 'sap-ui',
@@ -1050,6 +1151,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'my.sap.App',
         type: 'sap-ui',
@@ -1057,6 +1160,8 @@ describe('DashboardCard', () => {
       fixture.detectChanges();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'my.sap.Other',
         type: 'sap-ui',
@@ -1076,6 +1181,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'my.sap.App',
         type: 'sap-ui',
@@ -1083,6 +1190,8 @@ describe('DashboardCard', () => {
       fixture.detectChanges();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'demo-widget',
       });
@@ -1101,6 +1210,8 @@ describe('DashboardCard', () => {
       component.cardAction.subscribe((key) => emitted.push(key));
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'orders',
         label: 'Recent Orders',
         component: 'my.sap.App',
@@ -1134,6 +1245,8 @@ describe('DashboardCard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('card', {
+        shownByDefault: true,
+        addable: true,
         id: 'card-1',
         component: 'my.sap.App',
         type: 'sap-ui',
@@ -1150,6 +1263,8 @@ describe('DashboardCard', () => {
   it('has no automatically-detectable accessibility violations', async () => {
     const { fixture } = setup();
     fixture.componentRef.setInput('card', {
+      shownByDefault: true,
+      addable: true,
       id: 'card-1',
       component: 'demo-widget',
       w: 3,

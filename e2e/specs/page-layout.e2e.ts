@@ -194,7 +194,7 @@ test.describe('Edit footer', () => {
     await page.setViewportSize({ width: 1415, height: 1228 });
     await openHarness(page);
     await page.locator('#dash').evaluate((element) => {
-      (element as HTMLElement & { cards: unknown[] }).cards = [];
+      (element as HTMLElement & { cardCatalog: unknown[] }).cardCatalog = [];
     });
     await expect(
       page.locator('[data-testid="dashboard-empty-state"]'),

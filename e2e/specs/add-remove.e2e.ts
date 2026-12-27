@@ -19,7 +19,7 @@ test.describe('Add / Remove cards', () => {
     await enterEditMode(page);
     await openEditCardsDialog(page);
 
-    // e2e-f is only in availableCards, not in cards — its switch should be OFF.
+    // e2e-f has shownByDefault: false, so it is not on the board — its switch should be OFF.
     const checkedBefore = await page.evaluate(() => {
       const sw = document.querySelector<HTMLElement & { checked?: boolean }>(
         'ui5-switch[data-testid="dashboard-edit-cards-switch-e2e-f"]',
@@ -141,6 +141,7 @@ test.describe('Add / Remove cards', () => {
     expect(cardIds).not.toContain('e2e-b');
     // Exactly 6 cards remain in the payload.
     expect(cardIds).toHaveLength(6);
+    expect(payload.removed).toEqual(['e2e-b']);
   });
 
   test('multi-card add: toggle e2e-f and e2e-i, both appear at front in toggle order', async ({
@@ -154,7 +155,7 @@ test.describe('Add / Remove cards', () => {
 
     await openEditCardsDialog(page);
 
-    // Both e2e-f and e2e-i are in availableCards only — their switches start OFF.
+    // Both e2e-f and e2e-i have shownByDefault: false — their switches start OFF.
     const fChecked = await page.evaluate(() => {
       const sw = document.querySelector<HTMLElement & { checked?: boolean }>(
         'ui5-switch[data-testid="dashboard-edit-cards-switch-e2e-f"]',

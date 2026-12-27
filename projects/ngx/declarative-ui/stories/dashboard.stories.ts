@@ -11,8 +11,8 @@ import { Dashboard } from '../dashboard/dashboard/dashboard.component';
 import { type DashboardTranslations, EN_DEFAULTS } from '../dashboard/i18n';
 import {
   CARD_SIZES,
-  type CardConfig,
   type DashboardConfig,
+  type DashboardLayout,
   type SectionConfig,
 } from '../dashboard/models';
 import { DataFetchList } from '../data-fetch-list';
@@ -25,11 +25,16 @@ import { ButtonSettings } from '../models/ui-definition';
 import type { TableFieldDefinition } from '../table';
 import { DeclarativeTableCard } from '../table-card/declarative-table-card.component';
 import {
-  CARD_TEMPLATE_AVAILABLE_CARDS,
-  CARD_TEMPLATE_CARDS,
+  CARD_TEMPLATE_CATALOG,
   CARD_TEMPLATE_SECTIONS,
 } from './dashboard.card-template';
-import { CARDS, RAS_CARDS, SECTIONS } from './dashboard.cards';
+import {
+  CARDS,
+  RAS_CARDS,
+  SECTIONS,
+  type StoryCard,
+  toCardCatalog,
+} from './dashboard.cards';
 import { loadOpenUi5 } from './openui5';
 import {
   BASIC_POD_CARD_CONFIG,
@@ -90,7 +95,7 @@ const SAMPLE_CONFIG: DashboardConfig = {
   editable: true,
 };
 
-const AVAILABLE_CARDS: CardConfig[] = [
+const AVAILABLE_CARDS: StoryCard[] = [
   {
     id: 'table-pods',
     label: 'Pods Table',
@@ -149,7 +154,7 @@ const REGISTRY_SECTIONS = [
   },
 ];
 
-const REGISTRY_CARDS: CardConfig[] = [
+const REGISTRY_CARDS: StoryCard[] = [
   {
     id: 'angular-visited-service',
     w: 4,
@@ -191,7 +196,7 @@ const REGISTRY_CARDS: CardConfig[] = [
   },
 ];
 
-const ANGULAR_REGISTRY_AVAILABLE_CARDS: CardConfig[] = [
+const ANGULAR_REGISTRY_AVAILABLE_CARDS: StoryCard[] = [
   {
     id: 'angular-service-status-template',
     label: 'Angular Service Status',
@@ -212,7 +217,7 @@ const ANGULAR_REGISTRY_AVAILABLE_CARDS: CardConfig[] = [
 // drag/resize and width-swap behaviour is easy to see against a uniform
 // baseline. Two cards of every card size, so each size shows its span on the
 // current page size.
-const ZFLOW_MOCK_CARDS: CardConfig[] = Object.values(CARD_SIZES).flatMap(
+const ZFLOW_MOCK_CARDS: StoryCard[] = Object.values(CARD_SIZES).flatMap(
   (size) =>
     [1, 2].map((n) => ({
       id: `mock-card-${size}-${n}`,
@@ -302,7 +307,7 @@ const SECTION_AUTO_HEIGHT_SECTIONS: SectionConfig[] = [
   { id: 'auto-no-cards-height', title: 'Section without cardsHeight', w: 12 },
 ];
 
-const SECTION_AUTO_HEIGHT_TEMPLATES: (Omit<CardConfig, 'id'> & {
+const SECTION_AUTO_HEIGHT_TEMPLATES: (Omit<StoryCard, 'id'> & {
   key: string;
 })[] = [
   {
@@ -333,7 +338,7 @@ const SECTION_AUTO_HEIGHT_TEMPLATES: (Omit<CardConfig, 'id'> & {
   },
 ];
 
-const SECTION_AUTO_HEIGHT_TABLE_CARDS: CardConfig[] = [
+const SECTION_AUTO_HEIGHT_TABLE_CARDS: StoryCard[] = [
   {
     id: 'auto-cards-height-table-no-h',
     sectionId: 'auto-cards-height',
@@ -355,7 +360,7 @@ const SECTION_AUTO_HEIGHT_TABLE_CARDS: CardConfig[] = [
   },
 ];
 
-const SECTION_AUTO_HEIGHT_CARDS: CardConfig[] = [
+const SECTION_AUTO_HEIGHT_CARDS: StoryCard[] = [
   ...SECTION_AUTO_HEIGHT_SECTIONS.flatMap((section) =>
     SECTION_AUTO_HEIGHT_TEMPLATES.map(({ key, ...template }) => ({
       ...template,
@@ -366,7 +371,7 @@ const SECTION_AUTO_HEIGHT_CARDS: CardConfig[] = [
   ...SECTION_AUTO_HEIGHT_TABLE_CARDS,
 ];
 
-const SECTION_CARDS_HEIGHT_CARDS: CardConfig[] =
+const SECTION_CARDS_HEIGHT_CARDS: StoryCard[] =
   SECTION_CARDS_HEIGHT_SECTIONS.flatMap((section) =>
     SECTION_CARDS_HEIGHT_TEMPLATES.map(({ key, ...template }) => ({
       ...template,
@@ -391,8 +396,8 @@ const meta: Meta<Dashboard> = {
     config: { control: 'object' },
     i18n: { control: 'object' },
     sections: { control: 'object' },
-    cards: { control: 'object' },
-    availableCards: { control: 'object' },
+    cardCatalog: { control: 'object' },
+    savedLayout: { control: 'object' },
     customActions: { control: 'object' },
     loading: { control: 'boolean' },
     loadingDelay: { control: 'number' },
@@ -404,15 +409,15 @@ const meta: Meta<Dashboard> = {
     config: SAMPLE_CONFIG,
     i18n: SAMPLE_I18N,
     sections: SECTIONS,
-    cards: CARDS,
-    availableCards: AVAILABLE_CARDS,
+    cardCatalog: toCardCatalog(CARDS, AVAILABLE_CARDS),
+    savedLayout: null,
     customActions: CUSTOM_ACTIONS,
     loading: false,
     loadingDelay: 1000,
   },
   render: (args) => ({
     props: args,
-    template: `<mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cards]="cards" [availableCards]="availableCards" [customActions]="customActions" [loading]="loading" [loadingDelay]="loadingDelay" (actionButtonClick)="actionButtonClick($event)" (saved)="saved($event)" />`,
+    template: `<mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cardCatalog]="cardCatalog" [savedLayout]="savedLayout" [customActions]="customActions" [loading]="loading" [loadingDelay]="loadingDelay" (actionButtonClick)="actionButtonClick($event)" (saved)="saved($event)" />`,
   }),
 };
 
@@ -430,15 +435,23 @@ export const MountDuringLanguageChange: Story = {
   decorators: [moduleMetadata({ imports: [StoryLanguageChangeMount] })],
   render: (args) => ({
     props: args,
-    template: `<mfp-story-language-change-mount [config]="config" [cards]="cards" [availableCards]="availableCards" />`,
+    template: `<mfp-story-language-change-mount [cardCatalog]="cardCatalog" [config]="config" />`,
   }),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '**Remount during language change** mounts the dashboard while a UI5 language change is still running; closed dialogs must stay hidden. **Switch language** reassigns `cardCatalog` with German labels and `i18n` with German texts. Enter edit mode, drag a card, then switch: the card stays where you put it, and switching without other edits shows no **Unsaved Changes** badge, because edit mode compares only the layout. Open Edit Cards to see the translated labels.',
+      },
+    },
+  },
 };
 
 export const WithSubheader: Story = {
   render: (args) => ({
     props: args,
     template: `
-      <mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cards]="cards" [availableCards]="availableCards" [customActions]="customActions">
+      <mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cardCatalog]="cardCatalog" [savedLayout]="savedLayout" [customActions]="customActions">
         <div slot="dashboard-subheader" style="display:flex;align-items:center;gap:1.5rem;width:100%">
           <img src="https://platform-mesh.io/main/pm_logo.svg" alt="Platform Mesh logo" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
           <div style="display:flex;gap:2rem;flex-wrap:wrap">
@@ -478,7 +491,7 @@ export const EmptyState: Story = {
       description: 'Welcome to your global account <b>ACME GA</b>.',
     },
     sections: [],
-    cards: [],
+    cardCatalog: toCardCatalog([], AVAILABLE_CARDS),
   },
   parameters: {
     docs: {
@@ -499,13 +512,52 @@ export const EmptyStateWithSections: Story = {
       description: 'Welcome to your global account <b>ACME GA</b>.',
     },
     sections: SECTIONS,
-    cards: RAS_CARDS,
+    cardCatalog: toCardCatalog(RAS_CARDS, AVAILABLE_CARDS),
   },
   parameters: {
     docs: {
       description: {
         story:
-          'The empty state tracks cards selected from Edit Cards, including cards placed inside sections. Here the app-provided "Recently accessed services" cards are not in the catalogue, so the empty state appears below the populated section. Selecting a card from Edit Cards hides it.',
+          'The empty state tracks cards selected from Edit Cards, including cards placed inside sections. Here the app-provided "Recently accessed services" cards have `addable: false`, so the empty state appears below the populated section. Selecting a card from Edit Cards hides it.',
+      },
+    },
+  },
+};
+
+const SAVED_LAYOUT: DashboardLayout = {
+  version: 1,
+  cards: [
+    ...RAS_CARDS.map((card) => ({ id: card.id })),
+    { id: 'favorites', x: 0, y: 0, w: 6, h: 20 },
+    { id: 'table-pods', x: 0, y: 20, w: 12, h: 45 },
+  ],
+  removed: ['whats-new'],
+  removedSections: [],
+};
+
+export const SavedLayout: Story = {
+  args: {
+    savedLayout: SAVED_LAYOUT,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "The user's `savedLayout` is combined with the same `cardCatalog` as the Default story. The user moved **Favorites** to the top and removed **What's New**, which stays hidden although it has `shownByDefault: true`. **Service Status** is in neither `cards` nor `removed`, like a card the app added after the user saved, so it appears at its catalog placement. Labels and inputs come from the catalog, the layout holds only ids and positions.",
+      },
+    },
+  },
+};
+
+export const FixedCards: Story = {
+  args: {
+    sections: [{ ...SECTIONS[0], editable: true }],
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The "Recently accessed services" cards have `shownByDefault: true, addable: false`: the app supplies them, and the user cannot remove them one by one. Enter edit mode: the section is editable and has a remove button, its cards have none, and the loose cards with `addable: true` do. Edit Cards does not list the fixed cards.',
       },
     },
   },
@@ -519,7 +571,7 @@ export const InitialLoading: Story = {
       description: 'Welcome to your global account <b>BTP Fabric Design</b>.',
     },
     sections: [],
-    cards: [],
+    cardCatalog: toCardCatalog([], AVAILABLE_CARDS),
     loading: true,
     loadingDelay: 0,
   },
@@ -542,7 +594,7 @@ export const LoadingDelay: Story = {
         'Toggle <b>loading</b> in the controls panel and watch the one-second grace period.',
     },
     sections: [],
-    cards: [],
+    cardCatalog: toCardCatalog([], AVAILABLE_CARDS),
     loading: true,
     loadingDelay: 1000,
   },
@@ -571,7 +623,7 @@ export const CompactToolbar: Story = {
     props: args,
     template: `
       <div style="width:725px;overflow:hidden">
-        <mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cards]="cards" [availableCards]="availableCards" [customActions]="customActions">
+        <mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cardCatalog]="cardCatalog" [savedLayout]="savedLayout" [customActions]="customActions">
           <div slot="dashboard-subheader" style="display:flex;align-items:center;gap:1.5rem;width:100%">
             <img src="https://platform-mesh.io/main/pm_logo.svg" alt="Platform Mesh logo" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
             <div style="display:flex;gap:2rem;flex-wrap:wrap">
@@ -605,8 +657,10 @@ export const AngularComponentRegistry: Story = {
         'This story mixes registered Angular card components with existing web components.',
     },
     sections: REGISTRY_SECTIONS,
-    cards: REGISTRY_CARDS,
-    availableCards: ANGULAR_REGISTRY_AVAILABLE_CARDS,
+    cardCatalog: toCardCatalog(
+      REGISTRY_CARDS,
+      ANGULAR_REGISTRY_AVAILABLE_CARDS,
+    ),
   },
 };
 
@@ -650,8 +704,10 @@ export const ZFlowLayout: Story = {
       description:
         'Activates the z-flow grid engine, loose cards forced to a fixed height, and z-flow drag/resize.',
     },
-    cards: [...RAS_CARDS.map((c) => ({ ...c, w: 1 })), ...ZFLOW_MOCK_CARDS],
-    availableCards: [...ZFLOW_MOCK_CARDS],
+    cardCatalog: toCardCatalog(
+      [...RAS_CARDS.map((c) => ({ ...c, w: 1 })), ...ZFLOW_MOCK_CARDS],
+      ZFLOW_MOCK_CARDS,
+    ),
   },
   parameters: {
     docs: {
@@ -673,14 +729,13 @@ export const SectionCardsHeight: Story = {
         'Both sections hold the <b>same five cards</b> with the same per-card <code>h</code>. The first section sets <code>cardsHeight: 30</code>, so the card without <code>h</code> is 300 px tall; the second leaves it unset, so that card sizes to its content. Cards with their own <code>h</code> keep it in both.',
     },
     sections: SECTION_CARDS_HEIGHT_SECTIONS,
-    cards: SECTION_CARDS_HEIGHT_CARDS,
-    availableCards: [],
+    cardCatalog: toCardCatalog(SECTION_CARDS_HEIGHT_CARDS, []),
   },
   parameters: {
     docs: {
       description: {
         story:
-          "`SectionConfig.cardsHeight` gives one row span to every card in the section that declares no `h`. A card with its own numeric `h` keeps it, and a card with `h: 'auto'` sizes to its content. Only the height is touched — `w` still comes from each card, and the value is presentational: a card that takes it comes back without `h` in the `saved` payload. Set the section's `cardsHeight` in the controls panel to retune those cards at once.",
+          "`SectionConfig.cardsHeight` gives one row span to every card in the section that declares no `h`. A card with its own numeric `h` keeps it, and a card with `h: 'auto'` sizes to its content. Only the height is touched — `w` still comes from each card, and the value is presentational: a section card is saved as its `id` only. Set the section's `cardsHeight` in the controls panel to retune those cards at once.",
       },
     },
   },
@@ -696,8 +751,7 @@ export const SectionCardsAutoHeight: Story = {
         "Each section holds a card without <code>h</code>, one with <code>h: 20</code> and one with <code>h: 'auto'</code>. Add items to a card to see which cards and sections grow along: the <code>h: 'auto'</code> card in both sections, and the card without <code>h</code> in the section without <code>cardsHeight</code>. Below them, a table card without <code>h</code> scrolls its rows inside the 300 px of <code>cardsHeight</code> in the first section and grows with every load in the second: use Load More or change Items per load.",
     },
     sections: SECTION_AUTO_HEIGHT_SECTIONS,
-    cards: SECTION_AUTO_HEIGHT_CARDS,
-    availableCards: [],
+    cardCatalog: toCardCatalog(SECTION_AUTO_HEIGHT_CARDS, []),
   },
   parameters: {
     docs: {
@@ -729,8 +783,7 @@ export const CardTemplate: StoryObj<Dashboard & { theme: StoryTheme }> = {
         'Cards with <code>componentTemplate</code> get the MFP card frame and header from the dashboard.',
     },
     sections: CARD_TEMPLATE_SECTIONS,
-    cards: CARD_TEMPLATE_CARDS,
-    availableCards: CARD_TEMPLATE_AVAILABLE_CARDS,
+    cardCatalog: CARD_TEMPLATE_CATALOG,
     customActions: [],
   },
   render: (args) => {
@@ -739,7 +792,7 @@ export const CardTemplate: StoryObj<Dashboard & { theme: StoryTheme }> = {
       props: args,
       template: `
         <div style="min-height:100vh;background:var(--sapBackgroundColor);font-family:var(--sapFontFamily)">
-          <mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cards]="cards" [availableCards]="availableCards" [customActions]="customActions" (cardAction)="cardAction($event)" (saved)="saved($event)" />
+          <mfp-dashboard [config]="config" [i18n]="i18n" [sections]="sections" [cardCatalog]="cardCatalog" [savedLayout]="savedLayout" [customActions]="customActions" (cardAction)="cardAction($event)" (saved)="saved($event)" />
         </div>
       `,
     };
@@ -749,7 +802,7 @@ export const CardTemplate: StoryObj<Dashboard & { theme: StoryTheme }> = {
     docs: {
       description: {
         story:
-          'The first section holds one card of each type — a custom element (`wc`), a registered Angular component (`angular`) and an OpenUI5 Component (`sap-ui`) — all wrapped by the dashboard from `componentTemplate`. The title comes from `label`, and the search and actions reach each card through its `onCardSearch(query)` and `onCardAction(key)` methods; every action is also emitted as `cardAction` (see the Actions panel). The second section uses `header: false`, so the dashboard draws only the frame. The loose card comes from `availableCards`, which the dashboard merges loose cards with by id. Switch the theme with the `theme` control. The OpenUI5 card loads OpenUI5 1.142.0 from `sdk.openui5.org`, so it needs network access.',
+          'The first section holds one card of each type — a custom element (`wc`), a registered Angular component (`angular`) and an OpenUI5 Component (`sap-ui`) — all wrapped by the dashboard from `componentTemplate`. The title comes from `label`, and the search and actions reach each card through its `onCardSearch(query)` and `onCardAction(key)` methods; every action is also emitted as `cardAction` (see the Actions panel). The second section uses `header: false`, so the dashboard draws only the frame. The loose card is an `addable` entry of `cardCatalog`. Switch the theme with the `theme` control. The OpenUI5 card loads OpenUI5 1.142.0 from `sdk.openui5.org`, so it needs network access.',
       },
     },
   },
@@ -848,7 +901,7 @@ const DESTINATIONS_CARD = {
       },
     ] satisfies TableFieldDefinition[],
   },
-} satisfies CardConfig;
+} satisfies StoryCard;
 
 const SHOWCASE_PODS = [
   ...TABLE_RESOURCES,
@@ -863,7 +916,7 @@ const SHOWCASE_PODS = [
   })),
 ];
 
-const SHOWCASE_CARDS: CardConfig[] = [
+const SHOWCASE_CARDS: StoryCard[] = [
   DESTINATIONS_CARD,
   {
     id: 'affected-subaccounts',
@@ -909,8 +962,7 @@ export const MfpCardsShowcase: Story = {
     config: { zFlow: { cardHeight: 40, defaultCardSize: 'xxl' } },
     i18n: { ...EN_DEFAULTS, title: '', description: '' },
     sections: [],
-    cards: SHOWCASE_CARDS,
-    availableCards: SHOWCASE_CARDS,
+    cardCatalog: toCardCatalog(SHOWCASE_CARDS, SHOWCASE_CARDS),
     customActions: [],
   },
   parameters: { webcomponentsBundle: false },
@@ -918,8 +970,7 @@ export const MfpCardsShowcase: Story = {
     props: args,
     template: `
       <mfp-dashboard
-        [availableCards]="availableCards"
-        [cards]="cards"
+        [cardCatalog]="cardCatalog"
         [config]="config"
         [i18n]="i18n"
         [sections]="sections"

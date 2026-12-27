@@ -20,9 +20,11 @@ import {
 } from '../i18n';
 import {
   CardConfig,
+  CardPlacement,
   CardSize,
   DashboardCardActionDetail,
   DashboardConfig,
+  DashboardLayout,
   SectionConfig,
 } from '../models';
 import { DashboardSection } from '../section/dashboard-section.component';
@@ -51,8 +53,8 @@ import {
   effect,
   inject,
   input,
+  isDevMode,
   linkedSignal,
-  model,
   numberAttribute,
   output,
   signal,
@@ -148,9 +150,9 @@ export class Dashboard implements OnInit, OnDestroy {
   protected readonly i18nService = inject(DashboardI18nService);
 
   config = input<DashboardConfig>({});
-  sections = model<SectionConfig[]>([]);
-  cards = model<CardConfig[]>([]);
-  availableCards = input<CardConfig[]>([]);
+  sections = input<SectionConfig[]>([]);
+  cardCatalog = input<CardConfig[]>([]);
+  savedLayout = input<DashboardLayout | null>(null);
   beforeCardRequest = input<BeforeCardRequest>();
   afterCardRequest = input<AfterCardRequest>();
   customActions = input<ButtonSettings[]>([]);
@@ -158,7 +160,7 @@ export class Dashboard implements OnInit, OnDestroy {
   loading = input(false, { transform: booleanAttribute });
   loadingDelay = input(1000, { transform: numberAttribute });
 
-  readonly saved = output<{ sections: SectionConfig[]; cards: CardConfig[] }>();
+  readonly saved = output<DashboardLayout>();
   readonly actionButtonClick = output<{
     event: MouseEvent;
     action: ButtonSettings;
@@ -170,6 +172,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
   /** True once the user has dragged/resized any grid item while in edit mode. */
   private gridDirty = signal(false);
+  private readonly layout = linkedSignal(() => this.savedLayout());
   private zFlowColumns = signal<number | undefined>(undefined);
   private viewportWidth = signal(window.innerWidth);
 
@@ -193,10 +196,7 @@ export class Dashboard implements OnInit, OnDestroy {
   protected hasUnsavedChanges = computed(() => {
     if (!this.editMode()) return false;
     if (this.gridDirty()) return true;
-    return (
-      JSON.stringify(this.sections()) !== this.sectionsSnapshotJson ||
-      JSON.stringify(this.cards()) !== this.cardsSnapshotJson
-    );
+    return JSON.stringify(this.layout()) !== this.layoutSnapshotJson;
   });
 
   protected safeTitle = computed((): SafeHtml => {
@@ -257,10 +257,6 @@ export class Dashboard implements OnInit, OnDestroy {
     };
   });
 
-  protected addedCardsIds = computed(
-    () => new Set(this.cards().map((c) => c.id)),
-  );
-
   protected editViewButton = computed(() => ({
     icon: 'action-settings',
     design: 'Transparent' as const,
@@ -280,15 +276,56 @@ export class Dashboard implements OnInit, OnDestroy {
     ),
   }));
 
-  protected readonly resolvedCards = computed(() => {
-    const catalogue = new Map(
-      this.availableCards().map((card) => [card.id, card]),
+  private readonly catalogById = computed(() => {
+    const byId = new Map<string, CardConfig>();
+    for (const card of this.cardCatalog()) {
+      if (!byId.has(card.id)) byId.set(card.id, card);
+    }
+    return byId;
+  });
+  protected readonly visibleSections = computed(() => {
+    const removed = new Set(this.layout()?.removedSections ?? []);
+    return this.sections().filter((section) => !removed.has(section.id));
+  });
+  private readonly placements = computed((): CardPlacement[] => {
+    const layout = this.layout();
+    const defaults = [...this.catalogById().values()].filter(
+      (card) => card.shownByDefault,
     );
-    return this.cards().flatMap((card) => {
-      if (card.sectionId) return [card];
-      const entry = catalogue.get(card.id);
-      return entry ? [this.mergeWithCatalogueEntry(card, entry)] : [];
+    if (!layout) return defaults.map((card) => ({ id: card.id }));
+    const placedIds = new Set(layout.cards.map((placement) => placement.id));
+    const removed = new Set(layout.removed);
+    const removedSections = new Set(layout.removedSections);
+    const newDefaults = defaults
+      .filter(
+        (card) =>
+          !placedIds.has(card.id) &&
+          !removed.has(card.id) &&
+          !(card.sectionId && removedSections.has(card.sectionId)),
+      )
+      .map((card) => ({ id: card.id }));
+    return [...layout.cards, ...newDefaults];
+  });
+  protected readonly resolvedCards = computed((): CardConfig[] => {
+    const catalog = this.catalogById();
+    const sectionIds = new Set(this.visibleSections().map((s) => s.id));
+    const rendered = new Set<string>();
+    return this.placements().flatMap((placement) => {
+      const entry = catalog.get(placement.id);
+      if (!entry || rendered.has(placement.id)) return [];
+      if (entry.sectionId && !sectionIds.has(entry.sectionId)) return [];
+      rendered.add(placement.id);
+      return [entry.sectionId ? entry : this.withPlacement(entry, placement)];
     });
+  });
+  protected addedCardsIds = computed(
+    () => new Set(this.resolvedCards().map((c) => c.id)),
+  );
+  protected editCardsCatalog = computed(() => {
+    const sectionIds = new Set(this.visibleSections().map((s) => s.id));
+    return [...this.catalogById().values()].filter(
+      (card) => !card.sectionId || sectionIds.has(card.sectionId),
+    );
   });
   protected sectionCards = computed(() => {
     const all = this.resolvedCards();
@@ -303,11 +340,26 @@ export class Dashboard implements OnInit, OnDestroy {
     const columns = this.zFlowColumns();
     return loose.map((c) => this.toZFlowCard(c, zFlow, columns));
   });
-
-  protected isEmpty = computed(() => {
-    const addedIds = this.addedCardsIds();
-    return !this.availableCards().some((card) => addedIds.has(card.id));
+  protected gridItemOptions = linkedSignal<
+    LooseCardConfig[],
+    Map<string, LooseCardConfig>
+  >({
+    source: this.looseCards,
+    computation: (cards, previous) =>
+      new Map(
+        cards.map((card) => {
+          const kept = previous?.value.get(card.id);
+          return [
+            card.id,
+            kept && this.hasSameGeometry(kept, card) ? kept : card,
+          ];
+        }),
+      ),
   });
+
+  protected hasNoAddableCardShown = computed(
+    () => !this.resolvedCards().some((card) => card.addable),
+  );
   protected isDashboardEditable = computed(() => this.config().editable);
 
   private cellHeight = computed(() => {
@@ -337,11 +389,9 @@ export class Dashboard implements OnInit, OnDestroy {
     },
   }));
 
-  /** JSON snapshots of sections/cards taken on entering edit mode, used to detect changes. */
-  private sectionsSnapshotJson = '';
-  private cardsSnapshotJson = '';
-  private sectionsSnapshot: SectionConfig[] = [];
-  private cardsSnapshot: CardConfig[] = [];
+  /** JSON snapshot of the layout taken on entering edit mode, used to detect changes. */
+  private layoutSnapshotJson = '';
+  private layoutSnapshot: DashboardLayout | null = null;
 
   private gridStack = viewChild.required<GridstackComponent>('grid');
   private dragOriginPlaceholder = viewChild<ElementRef<HTMLElement>>(
@@ -354,6 +404,17 @@ export class Dashboard implements OnInit, OnDestroy {
     GridStackPosition & { size?: CardSize }
   >();
   private pendingFrontCardIds: string[] = [];
+  private readonly geometryKeys = [
+    'x',
+    'y',
+    'w',
+    'h',
+    'minW',
+    'maxW',
+    'minH',
+    'maxH',
+    'size',
+  ] as const satisfies readonly (keyof LooseCardConfig)[];
 
   /** Callback that resumes the intercepted navigation once the user resolves the dialog. */
   private pendingNavigation: (() => void) | null = null;
@@ -373,6 +434,9 @@ export class Dashboard implements OnInit, OnDestroy {
     });
     effect(() => {
       this.unsavedChangesChange.emit(this.hasUnsavedChanges());
+    });
+    effect(() => {
+      if (isDevMode()) this.warnAboutCatalogProblems(this.cardCatalog());
     });
     effect(() => {
       const supplied = this.i18n();
@@ -450,12 +514,13 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   enterEditMode(): void {
+    if (this.loading()) return;
     this.updateCardsPositions();
     this.getZFlowEngine()?.syncZFlowOrderFromLayout();
-    this.sectionsSnapshot = [...this.sections()];
-    this.cardsSnapshot = [...this.cards()];
-    this.sectionsSnapshotJson = JSON.stringify(this.sections());
-    this.cardsSnapshotJson = JSON.stringify(this.cards());
+    const layout = this.materializeLayout();
+    this.layoutSnapshot = layout;
+    this.layoutSnapshotJson = JSON.stringify(layout);
+    this.layout.set(layout);
     this.gridDirty.set(false);
     this.editMode.set(true);
     afterNextRender(
@@ -472,11 +537,13 @@ export class Dashboard implements OnInit, OnDestroy {
    * the card picker instead of an empty grid.
    */
   enterEditModeAndEditCards(): void {
+    if (this.loading()) return;
     this.enterEditMode();
     this.openCardPanel();
   }
 
   saveEdit(): void {
+    if (this.loading()) return;
     this.updateCardsPositions();
 
     // Mirror the width/size round-trip: loose zFlow cards use internal h:1
@@ -486,26 +553,24 @@ export class Dashboard implements OnInit, OnDestroy {
     const zFlow = this.config().zFlow;
     const fixedCardHeight = this.engineProfile().fixedCardHeight;
 
-    const savedCards = this.resolvedCards().map((c) => {
-      const pos = this.cardsPosition.get(c.id);
-      const isLooseZFlowCard = !c.sectionId && fixedCardHeight && !!zFlow;
-      return {
-        ...c,
-        x: pos?.x,
-        y: pos?.y,
-        w: pos?.w ?? c.w,
-        h: isLooseZFlowCard ? zFlow.cardHeight : (pos?.h ?? c.h),
-        ...(pos?.size ? { size: pos.size } : {}),
-      };
-    });
+    const zFlowCardHeight =
+      fixedCardHeight && zFlow ? zFlow.cardHeight : undefined;
+    const current = this.layout();
+    const savedLayout: DashboardLayout = {
+      version: 1,
+      cards: this.resolvedCards().map((card) =>
+        card.sectionId
+          ? { id: card.id }
+          : this.toLoosePlacement(card, zFlowCardHeight),
+      ),
+      removed: [...(current?.removed ?? [])],
+      removedSections: [...(current?.removedSections ?? [])],
+    };
     this.gridDirty.set(false);
     this.editMode.set(false);
 
-    this.cards.set(savedCards);
-    this.saved.emit({
-      sections: this.sections(),
-      cards: savedCards,
-    });
+    this.layout.set(savedLayout);
+    this.saved.emit(savedLayout);
   }
 
   cancelEdit(): void {
@@ -560,6 +625,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
   /** Save → persist changes, close the dialog, then resume navigation. */
   onUnsavedNavSave(): void {
+    if (this.loading()) return;
     this.unsavedNavDialogOpen.set(false);
     this.saveEdit();
     this.runPendingNavigation();
@@ -586,13 +652,9 @@ export class Dashboard implements OnInit, OnDestroy {
 
   private discardEdit(): void {
     this.pendingFrontCardIds = [];
-    this.sections.set(this.sectionsSnapshot);
-    this.cards.set(
-      this.cardsSnapshot.map((c) => {
-        const pos = this.cardsPosition.get(c.id);
-        return { ...c, x: pos?.x, y: pos?.y };
-      }),
-    );
+    if (this.layoutSnapshot) {
+      this.layout.set(this.withRecordedPositions(this.layoutSnapshot));
+    }
     this.cardDialogOpen.set(false);
     this.gridDirty.set(false);
     this.editMode.set(false);
@@ -669,13 +731,26 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   removeSection(id: string): void {
-    this.sections.update((list) => list.filter((s) => s.id !== id));
-    this.cards.update((list) => list.filter((c) => c.sectionId !== id));
+    const catalog = this.catalogById();
+    this.updateLayout((layout) => ({
+      ...layout,
+      cards: layout.cards.filter(
+        (placement) => catalog.get(placement.id)?.sectionId !== id,
+      ),
+      removedSections: this.withId(layout.removedSections, id),
+    }));
   }
 
   removeCard(id: string): void {
     const wasLooseCard = this.looseCards().some((c) => c.id === id);
-    this.cards.update((list) => list.filter((c) => c.id !== id));
+    const shownByDefault = !!this.catalogById().get(id)?.shownByDefault;
+    this.updateLayout((layout) => ({
+      ...layout,
+      cards: layout.cards.filter((placement) => placement.id !== id),
+      removed: shownByDefault
+        ? this.withId(layout.removed, id)
+        : layout.removed,
+    }));
 
     if (wasLooseCard) {
       afterNextRender(
@@ -709,18 +784,26 @@ export class Dashboard implements OnInit, OnDestroy {
       .filter((card) => !card.sectionId)
       .map((card) => card.id);
 
-    const zFlow = this.config().zFlow;
-    this.cards.update((list) => {
-      const withoutRemoved = list.filter((c) => !event.removed.includes(c.id));
-      return [
-        ...event.added.map((ac) =>
-          zFlow && !ac.sectionId
-            ? { ...ac, size: ac.size ?? zFlow.defaultCardSize }
-            : { ...ac },
+    const addedIds = new Set(event.added.map((card) => card.id));
+    const removedIds = new Set(event.removed);
+    const catalog = this.catalogById();
+    const removedDefaults = event.removed.filter(
+      (id) => catalog.get(id)?.shownByDefault,
+    );
+    this.updateLayout((layout) => ({
+      ...layout,
+      cards: [
+        ...[...addedIds].map((id) => ({ id })),
+        ...layout.cards.filter(
+          (placement) =>
+            !addedIds.has(placement.id) && !removedIds.has(placement.id),
         ),
-        ...withoutRemoved,
-      ];
-    });
+      ],
+      removed: removedDefaults.reduce(
+        (removed, id) => this.withId(removed, id),
+        layout.removed.filter((id) => !addedIds.has(id)),
+      ),
+    }));
     this.closeCardPanel();
   }
 
@@ -818,18 +901,93 @@ export class Dashboard implements OnInit, OnDestroy {
     this.zFlowColumns.set(engine.column);
   }
 
-  private mergeWithCatalogueEntry(
-    card: CardConfig,
+  private withPlacement(
     entry: CardConfig,
+    placement: CardPlacement,
   ): CardConfig {
     const merged: CardConfig = { ...entry };
-    delete merged.sectionId;
-    if (card.x !== undefined) merged.x = card.x;
-    if (card.y !== undefined) merged.y = card.y;
-    if (card.w !== undefined) merged.w = card.w;
-    if (card.h !== undefined) merged.h = card.h;
-    if (card.size !== undefined) merged.size = card.size;
+    if (placement.x !== undefined) merged.x = placement.x;
+    if (placement.y !== undefined) merged.y = placement.y;
+    if (placement.w !== undefined) merged.w = placement.w;
+    if (placement.h !== undefined) merged.h = placement.h;
+    if (placement.size !== undefined) merged.size = placement.size;
     return merged;
+  }
+
+  private toLoosePlacement(
+    card: CardConfig,
+    zFlowCardHeight: number | undefined,
+  ): CardPlacement {
+    const position = this.cardsPosition.get(card.id);
+    const placement: CardPlacement = { id: card.id };
+    const w = position?.w ?? card.w;
+    const h =
+      zFlowCardHeight ??
+      position?.h ??
+      (typeof card.h === 'number' ? card.h : undefined);
+    const size = position?.size ?? card.size;
+    if (position?.x !== undefined) placement.x = position.x;
+    if (position?.y !== undefined) placement.y = position.y;
+    if (w !== undefined) placement.w = w;
+    if (h !== undefined) placement.h = h;
+    if (size !== undefined) placement.size = size;
+    return placement;
+  }
+
+  private materializeLayout(): DashboardLayout {
+    const layout = this.layout();
+    return {
+      version: 1,
+      cards: this.placements(),
+      removed: layout?.removed ?? [],
+      removedSections: layout?.removedSections ?? [],
+    };
+  }
+
+  private updateLayout(
+    update: (layout: DashboardLayout) => DashboardLayout,
+  ): void {
+    this.layout.set(update(this.materializeLayout()));
+  }
+
+  private withRecordedPositions(layout: DashboardLayout): DashboardLayout {
+    const catalog = this.catalogById();
+    return {
+      ...layout,
+      cards: layout.cards.map((placement) => {
+        const position = this.cardsPosition.get(placement.id);
+        if (!position || catalog.get(placement.id)?.sectionId) return placement;
+        const restored: CardPlacement = { ...placement };
+        if (position.x !== undefined) restored.x = position.x;
+        if (position.y !== undefined) restored.y = position.y;
+        return restored;
+      }),
+    };
+  }
+
+  private hasSameGeometry(a: LooseCardConfig, b: LooseCardConfig): boolean {
+    return this.geometryKeys.every((key) => a[key] === b[key]);
+  }
+
+  private withId(ids: string[], id: string): string[] {
+    return ids.includes(id) ? ids : [...ids, id];
+  }
+
+  private warnAboutCatalogProblems(catalog: CardConfig[]): void {
+    const seen = new Set<string>();
+    for (const card of catalog) {
+      if (seen.has(card.id)) {
+        console.warn(
+          `[mfp-dashboard] cardCatalog has more than one entry with id "${card.id}". Only the first one is used.`,
+        );
+      }
+      seen.add(card.id);
+      if (!card.shownByDefault && !card.addable) {
+        console.warn(
+          `[mfp-dashboard] Card "${card.id}" in cardCatalog has shownByDefault: false and addable: false, so only users whose saved layout already contains it see it.`,
+        );
+      }
+    }
   }
 
   private withoutAutoHeight(card: CardConfig): LooseCardConfig {
@@ -868,15 +1026,21 @@ export class Dashboard implements OnInit, OnDestroy {
         node.size,
       ]),
     );
-    const cards = this.cards();
-    const synced = cards.map((card) => {
-      const size = nodeSizes.get(card.id);
-      return size && size !== (card.size ?? zFlow.defaultCardSize)
-        ? { ...card, size }
-        : card;
+    const looseCards = new Map(
+      this.resolvedCards()
+        .filter((card) => !card.sectionId)
+        .map((card) => [card.id, card]),
+    );
+    const layout = this.materializeLayout();
+    const synced = layout.cards.map((placement) => {
+      const card = looseCards.get(placement.id);
+      const size = nodeSizes.get(placement.id);
+      return card && size && size !== (card.size ?? zFlow.defaultCardSize)
+        ? { ...placement, size }
+        : placement;
     });
-    if (synced.some((card, index) => card !== cards[index])) {
-      this.cards.set(synced);
+    if (synced.some((placement, index) => placement !== layout.cards[index])) {
+      this.layout.set({ ...layout, cards: synced });
     }
   }
 

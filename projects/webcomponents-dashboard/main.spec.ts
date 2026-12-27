@@ -119,6 +119,28 @@ describe('webcomponents-dashboard/main.ts', () => {
         expect(typeof proto[method]).toBe('function');
       }
     });
+
+    it('defines setters for the removed cards and availableCards properties', async () => {
+      const defined = await importMain();
+      const ctor = defined.get('mfp-wc-dashboard')!;
+
+      for (const name of ['cards', 'availableCards']) {
+        expect(
+          typeof Object.getOwnPropertyDescriptor(ctor.prototype, name)?.set,
+        ).toBe('function');
+      }
+    });
+  });
+
+  describe('exports', () => {
+    it('exports toDashboardLayout from the library', async () => {
+      await importMain();
+      const main = await import('./main');
+      const library =
+        await import('@openmfp/webcomponents/declarative-ui/dashboard');
+
+      expect(main.toDashboardLayout).toBe(library.toDashboardLayout);
+    });
   });
 
   describe('theme sync with OpenUI5', () => {

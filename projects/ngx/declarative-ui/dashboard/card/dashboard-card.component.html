@@ -7,18 +7,20 @@
   >
     @if (editMode()) {
       <div class="remove-wrapper">
-        <ui5-button
-          class="card__remove"
-          design="Default"
-          icon="decline"
-          [accessibleName]="
-            i18n.getTranslation(i18nKeys.REMOVE_CARD) +
-            ': ' +
-            (card().label || card().component)
-          "
-          [attr.data-testid]="'dashboard-card-' + card().id + '-remove'"
-          (click)="removeCard.emit()"
-        />
+        @if (card().addable) {
+          <ui5-button
+            class="card__remove"
+            design="Default"
+            icon="decline"
+            [accessibleName]="
+              i18n.getTranslation(i18nKeys.REMOVE_CARD) +
+              ': ' +
+              (card().label || card().component)
+            "
+            [attr.data-testid]="'dashboard-card-' + card().id + '-remove'"
+            (click)="removeCard.emit()"
+          />
+        }
       </div>
       <ui5-icon
         aria-hidden="true"

@@ -1,4 +1,5 @@
-import type { CardConfig, SectionConfig } from '../dashboard/models';
+import type { SectionConfig } from '../dashboard/models';
+import { type StoryCard, toCardCatalog } from './dashboard.cards';
 import { filterStoryServices } from './story-services';
 import '@ui5/webcomponents/dist/List.js';
 import '@ui5/webcomponents/dist/ListItemStandard.js';
@@ -70,7 +71,7 @@ export const CARD_TEMPLATE_SECTIONS: SectionConfig[] = [
   },
 ];
 
-const LOOSE_TEMPLATED_CARD: CardConfig = {
+const LOOSE_TEMPLATED_CARD: StoryCard = {
   id: 'loose-templated',
   label: 'Loose card from the catalogue',
   w: 6,
@@ -82,7 +83,7 @@ const LOOSE_TEMPLATED_CARD: CardConfig = {
   },
 };
 
-export const CARD_TEMPLATE_CARDS: CardConfig[] = [
+const CARD_TEMPLATE_CARDS: StoryCard[] = [
   {
     id: 'templated-wc',
     label: 'Web component card',
@@ -155,6 +156,6 @@ export const CARD_TEMPLATE_CARDS: CardConfig[] = [
   LOOSE_TEMPLATED_CARD,
 ];
 
-export const CARD_TEMPLATE_AVAILABLE_CARDS: CardConfig[] = [
+export const CARD_TEMPLATE_CATALOG = toCardCatalog(CARD_TEMPLATE_CARDS, [
   LOOSE_TEMPLATED_CARD,
-];
+]);

@@ -1,4 +1,7 @@
-import { defineDashboardElementMethods } from './dashboard-element-methods';
+import {
+  defineDashboardElementMethods,
+  defineRemovedDashboardProperties,
+} from './dashboard-element-methods';
 import type { Dashboard } from './dashboard.component';
 
 /**
@@ -95,5 +98,73 @@ describe('defineDashboardElementMethods', () => {
 
       expect(() => element[name]()).not.toThrow();
     });
+  });
+});
+
+describe('defineRemovedDashboardProperties', () => {
+  function defineElement() {
+    const connected = vi.fn();
+    class FakeElement {
+      connectedCallback(): void {
+        connected();
+      }
+    }
+    defineRemovedDashboardProperties(
+      FakeElement as unknown as CustomElementConstructor,
+    );
+    return { FakeElement, connected };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(['cards', 'availableCards'])(
+    'logs an error naming cardCatalog, savedLayout and the migration guide when %s is set',
+    (name) => {
+      const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
+      const { FakeElement } = defineElement();
+      const element = new FakeElement() as unknown as Record<string, unknown>;
+
+      element[name] = [];
+
+      expect(error).toHaveBeenCalledTimes(1);
+      const message = String(error.mock.calls[0][0]);
+      expect(message).toContain(`"${name}"`);
+      expect(message).toContain('cardCatalog');
+      expect(message).toContain('savedLayout');
+      expect(message).toContain(
+        'https://github.com/openmfp/webcomponents/blob/main/docs/migration-3.0.md',
+      );
+      expect(element[name]).toBeUndefined();
+    },
+  );
+
+  it('logs the error for a removed property set before the element was upgraded and keeps connecting', () => {
+    const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    const { FakeElement, connected } = defineElement();
+    const element = new FakeElement();
+    Object.defineProperty(element, 'cards', {
+      value: [],
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+
+    element.connectedCallback();
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(Object.prototype.hasOwnProperty.call(element, 'cards')).toBe(false);
+    expect(connected).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs nothing when no removed property is set', () => {
+    const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    const { FakeElement, connected } = defineElement();
+
+    new FakeElement().connectedCallback();
+
+    expect(error).not.toHaveBeenCalled();
+    expect(connected).toHaveBeenCalledTimes(1);
   });
 });

@@ -31,9 +31,8 @@ const dashboardI18n = { ...EN_DEFAULTS, title: '', description: '' };
   standalone: true,
   template: `
     <mfp-dashboard
-      [availableCards]="cards()"
       [beforeCardRequest]="beforeRequest"
-      [cards]="cards()"
+      [cardCatalog]="cards()"
       [config]="dashboardConfig"
       [i18n]="dashboardI18n"
     />
@@ -67,6 +66,8 @@ class DataFetchListStory {
       type: 'angular',
       component: 'mfp-data-fetch-list-card',
       size: 's',
+      shownByDefault: true,
+      addable: true,
       componentTemplate: {
         badge: { text: 'Action Needed', state: 'Critical' },
         actions: [{ key: 'view-subaccounts', text: 'View subaccounts' }],

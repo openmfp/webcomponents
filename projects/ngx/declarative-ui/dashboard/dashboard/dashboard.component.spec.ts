@@ -15,6 +15,7 @@ import {
   CardConfig,
   CardSize,
   DashboardConfig,
+  DashboardLayout,
   SectionConfig,
 } from '../models';
 import { Dashboard } from './dashboard.component';
@@ -82,12 +83,35 @@ function setup(): { fixture: Fixture; component: Dashboard } {
   return { fixture, component };
 }
 
-function setCardsWithCatalogue(fixture: Fixture, cards: CardConfig[]): void {
-  fixture.componentRef.setInput(
-    'availableCards',
-    cards.filter((card) => !card.sectionId),
-  );
-  fixture.componentInstance.cards.set(cards);
+type CatalogEntry = Omit<CardConfig, 'shownByDefault' | 'addable'> &
+  Partial<Pick<CardConfig, 'shownByDefault' | 'addable'>>;
+
+function catalogEntry(card: CatalogEntry): CardConfig {
+  return { shownByDefault: true, addable: true, ...card };
+}
+
+function setCatalog(fixture: Fixture, cards: CatalogEntry[]): CardConfig[] {
+  const catalog = cards.map(catalogEntry);
+  fixture.componentRef.setInput('cardCatalog', catalog);
+  return catalog;
+}
+
+function setSections(fixture: Fixture, sections: SectionConfig[]): void {
+  fixture.componentRef.setInput('sections', sections);
+}
+
+function layoutOf(component: Dashboard): DashboardLayout | null {
+  return component['layout']();
+}
+
+function renderedIds(component: Dashboard): string[] {
+  return component['resolvedCards']().map((card) => card.id);
+}
+
+function mockEmptyGrid(component: Dashboard): void {
+  (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
+    gridstackItems: { toArray: () => [] },
+  });
 }
 
 function root(fixture: Fixture): ShadowRoot | HTMLElement {
@@ -227,7 +251,7 @@ describe('Dashboard', () => {
   });
 
   it('renders dashboard metadata, sections and loose cards from the provided inputs', () => {
-    const { fixture, component } = setup();
+    const { fixture } = setup();
     const beforeCardRequest = vi.fn();
     const afterCardRequest = vi.fn();
 
@@ -239,8 +263,8 @@ describe('Dashboard', () => {
       title: 'Operations',
       description: 'Platform status',
     });
-    component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-    setCardsWithCatalogue(fixture, [
+    setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+    setCatalog(fixture, [
       { id: 'card-1', component: 'mfp-a', sectionId: 'alpha' },
       { id: 'card-2', component: 'mfp-b' },
     ]);
@@ -328,7 +352,7 @@ describe('Dashboard', () => {
       title: 'Operations',
       editable: true,
     });
-    component.cards.set([{ id: 'card-1', component: 'mfp-a' }]);
+    setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
     fixture.detectChanges();
 
     const editButton = root(fixture).querySelector(
@@ -354,11 +378,6 @@ describe('Dashboard', () => {
 
   it('computes added components, section cards, loose cards and drag options from state', () => {
     const { fixture, component } = setup();
-    const cards: CardConfig[] = [
-      { id: 'card-1', component: 'mfp-a', sectionId: 'alpha' },
-      { id: 'card-2', component: 'mfp-b' },
-      { id: 'card-3', component: 'mfp-c' },
-    ];
     const gridOptions = (
       component as unknown as {
         gridOptions: () => { disableDrag: boolean; sizeToContent?: boolean };
@@ -366,7 +385,12 @@ describe('Dashboard', () => {
     ).gridOptions;
 
     fixture.componentRef.setInput('config', { title: 'T' });
-    setCardsWithCatalogue(fixture, cards);
+    setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+    const cards = setCatalog(fixture, [
+      { id: 'card-1', component: 'mfp-a', sectionId: 'alpha' },
+      { id: 'card-2', component: 'mfp-b' },
+      { id: 'card-3', component: 'mfp-c' },
+    ]);
 
     expect(component['addedCardsIds']()).toEqual(
       new Set(['card-1', 'card-2', 'card-3']),
@@ -381,16 +405,14 @@ describe('Dashboard', () => {
     expect(gridOptions().disableDrag).toBe(false);
   });
 
-  it('captures snapshots and grid positions when entering edit mode', () => {
-    const { component } = setup();
-    const sections: SectionConfig[] = [{ id: 'alpha', title: 'Alpha' }];
-    const cards: CardConfig[] = [
+  it('captures the layout snapshot and grid positions when entering edit mode', () => {
+    const { fixture, component } = setup();
+
+    setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+    setCatalog(fixture, [
       { id: 'card-1', component: 'mfp-a', x: 0, y: 0 },
       { id: 'card-2', component: 'mfp-b', sectionId: 'alpha', x: 1, y: 1 },
-    ];
-
-    component.sections.set(sections);
-    component.cards.set(cards);
+    ]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       gridstackItems: {
         toArray: () => [
@@ -403,13 +425,12 @@ describe('Dashboard', () => {
     component.enterEditMode();
 
     expect(component.editMode()).toBe(true);
-    expect(
-      (component as unknown as { sectionsSnapshot: SectionConfig[] })
-        .sectionsSnapshot,
-    ).toEqual(sections);
-    expect(
-      (component as unknown as { cardsSnapshot: CardConfig[] }).cardsSnapshot,
-    ).toEqual(cards);
+    expect(component['layoutSnapshot']).toEqual({
+      version: 1,
+      cards: [{ id: 'card-1' }, { id: 'card-2' }],
+      removed: [],
+      removedSections: [],
+    });
     expect(component['cardsPosition'].get('card-1')).toEqual({
       x: 4,
       y: 2,
@@ -424,14 +445,12 @@ describe('Dashboard', () => {
     });
   });
 
-  it('emits the saved payload and persists the latest order on save', () => {
+  it('emits the saved layout and persists the latest order on save', () => {
     const { fixture, component } = setup();
-    const sections: SectionConfig[] = [{ id: 'alpha', title: 'Alpha' }];
-    const cards: CardConfig[] = [{ id: 'card-1', component: 'mfp-a' }];
-    const emitted: { sections: SectionConfig[]; cards: CardConfig[] }[] = [];
+    const emitted: DashboardLayout[] = [];
 
-    component.sections.set(sections);
-    setCardsWithCatalogue(fixture, cards);
+    setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+    setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       gridstackItems: {
         toArray: () => [{ options: { id: 'card-1', x: 7, y: 5, w: 8, h: 30 } }],
@@ -445,10 +464,13 @@ describe('Dashboard', () => {
 
     expect(emitted).toEqual([
       {
-        sections,
-        cards: [{ id: 'card-1', component: 'mfp-a', x: 7, y: 5, w: 8, h: 30 }],
+        version: 1,
+        cards: [{ id: 'card-1', x: 7, y: 5, w: 8, h: 30 }],
+        removed: [],
+        removedSections: [],
       },
     ]);
+    expect(layoutOf(component)).toEqual(emitted[0]);
     expect(component['cardsPosition'].get('card-1')).toEqual({
       x: 7,
       y: 5,
@@ -460,12 +482,9 @@ describe('Dashboard', () => {
 
   it('emits updated w and h in the saved payload when a card is resized', () => {
     const { fixture, component } = setup();
-    const cards: CardConfig[] = [
-      { id: 'card-1', component: 'mfp-a', w: 6, h: 20 },
-    ];
-    const emitted: { sections: SectionConfig[]; cards: CardConfig[] }[] = [];
+    const emitted: DashboardLayout[] = [];
 
-    setCardsWithCatalogue(fixture, cards);
+    setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a', w: 6, h: 20 }]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       gridstackItems: {
         toArray: () => [{ options: { id: 'card-1', x: 0, y: 0, w: 3, h: 10 } }],
@@ -483,11 +502,8 @@ describe('Dashboard', () => {
 
   it('preserves saved w/h after save-then-re-enter-then-cancel (regression)', () => {
     const { fixture, component } = setup();
-    const cards: CardConfig[] = [
-      { id: 'card-1', component: 'mfp-a', w: 6, h: 20 },
-    ];
 
-    setCardsWithCatalogue(fixture, cards);
+    setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a', w: 6, h: 20 }]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       gridstackItems: {
         toArray: () => [{ options: { id: 'card-1', x: 0, y: 0, w: 3, h: 10 } }],
@@ -497,7 +513,7 @@ describe('Dashboard', () => {
     component.enterEditMode();
     component.onGridChange();
 
-    const emitted: { sections: SectionConfig[]; cards: CardConfig[] }[] = [];
+    const emitted: DashboardLayout[] = [];
     component.saved.subscribe((value) => emitted.push(value));
     component.saveEdit();
 
@@ -509,10 +525,15 @@ describe('Dashboard', () => {
 
     expect(component.discardDialogOpen()).toBe(false);
     expect(component.editMode()).toBe(false);
-    expect(component.cards()[0]).toMatchObject({ id: 'card-1', w: 3, h: 10 });
+    expect(layoutOf(component)?.cards[0]).toMatchObject({
+      id: 'card-1',
+      w: 3,
+      h: 10,
+    });
+    expect(component['looseCards']()[0]).toMatchObject({ w: 3, h: 10 });
   });
 
-  it('saveEdit masks loose zFlow card h to cardHeight in the emitted payload while keeping internal h:1', () => {
+  it('saveEdit masks loose zFlow card h to cardHeight in the emitted layout while keeping internal h:1', () => {
     // Loose zFlow cards use h:1 internally (engine mode:'list'), but the frozen
     // public API must emit h === zFlow.cardHeight. Section cards are unaffected.
     const { fixture, component } = setup();
@@ -524,7 +545,8 @@ describe('Dashboard', () => {
 
     // One loose card (no sectionId) and one section card – both start with the
     // internal h:1 that toZFlowCard assigns.
-    setCardsWithCatalogue(fixture, [
+    setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+    setCatalog(fixture, [
       { id: 'loose-1', component: 'mfp-a', h: 1 },
       { id: 'section-1', component: 'mfp-b', sectionId: 'alpha', h: 20 },
     ]);
@@ -538,7 +560,7 @@ describe('Dashboard', () => {
     });
     component.editMode.set(true);
 
-    const emitted: { sections: SectionConfig[]; cards: CardConfig[] }[] = [];
+    const emitted: DashboardLayout[] = [];
     component.saved.subscribe((value) => emitted.push(value));
     component.onGridChange();
 
@@ -550,8 +572,8 @@ describe('Dashboard', () => {
 
     // Public API: loose zFlow card must emit the configured cardHeight.
     expect(looseCard.h).toBe(40);
-    // Section cards are not masked – their h comes from the grid position.
-    expect(sectionCard.h).toBe(20);
+    // Section placements carry only the id.
+    expect(sectionCard).toEqual({ id: 'section-1' });
 
     // Internal representation (what toZFlowCard will re-read on next load)
     // stays at h:1 for the loose card so the engine continues to work correctly.
@@ -560,16 +582,15 @@ describe('Dashboard', () => {
     );
   });
 
-  it('restores snapshot data and saved positions when edit mode is cancelled', () => {
-    const { component } = setup();
+  it('restores the layout snapshot and saved positions when edit mode is cancelled', () => {
+    const { fixture, component } = setup();
     const sections: SectionConfig[] = [{ id: 'alpha', title: 'Alpha' }];
-    const cards: CardConfig[] = [
+
+    setSections(fixture, sections);
+    setCatalog(fixture, [
       { id: 'card-1', component: 'mfp-a', x: 0, y: 0 },
       { id: 'card-2', component: 'mfp-b', sectionId: 'alpha', x: 1, y: 1 },
-    ];
-
-    component.sections.set(sections);
-    component.cards.set(cards);
+    ]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       gridstackItems: {
         toArray: () => [
@@ -579,8 +600,8 @@ describe('Dashboard', () => {
       },
     });
     component.enterEditMode();
-    component.sections.set([{ id: 'beta', title: 'Beta' }]);
-    component.cards.set([{ id: 'temp', component: 'mfp-temp', x: 9, y: 9 }]);
+    component.removeSection('alpha');
+    component.removeCard('card-1');
     component.cardDialogOpen.set(true);
 
     component.cancelEdit();
@@ -589,40 +610,40 @@ describe('Dashboard', () => {
     expect(component.discardDialogOpen()).toBe(true);
     component.confirmDiscard();
 
-    expect(component.sections()).toEqual(sections);
-    expect(component.cards()).toEqual([
-      { id: 'card-1', component: 'mfp-a', x: 3, y: 6 },
-      { id: 'card-2', component: 'mfp-b', sectionId: 'alpha', x: 8, y: 1 },
-    ]);
+    expect(component['visibleSections']()).toEqual(sections);
+    expect(layoutOf(component)).toEqual({
+      version: 1,
+      cards: [{ id: 'card-1', x: 3, y: 6 }, { id: 'card-2' }],
+      removed: [],
+      removedSections: [],
+    });
     expect(component.cardDialogOpen()).toBe(false);
     expect(component.editMode()).toBe(false);
   });
 
   describe('discard-changes confirmation', () => {
-    it('opens the discard popup instead of reverting when cancelEdit is called with unsaved changes', () => {
-      const { component } = setup();
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
-
+    function enterEditModeWithCard(fixture: Fixture, component: Dashboard) {
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      mockEmptyGrid(component);
       component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+    }
+
+    it('opens the discard popup instead of reverting when cancelEdit is called with unsaved changes', () => {
+      const { fixture, component } = setup();
+      enterEditModeWithCard(fixture, component);
+      component.removeCard('c1');
 
       component.cancelEdit();
 
       expect(component.discardDialogOpen()).toBe(true);
       // No revert yet — user has not confirmed.
       expect(component.editMode()).toBe(true);
-      expect(component.sections()).toEqual([{ id: 'beta', title: 'Beta' }]);
+      expect(renderedIds(component)).toEqual([]);
     });
 
     it('reverts immediately when cancelEdit is called without unsaved changes', () => {
-      const { component } = setup();
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
-
-      component.enterEditMode();
+      const { fixture, component } = setup();
+      enterEditModeWithCard(fixture, component);
 
       component.cancelEdit();
 
@@ -631,32 +652,38 @@ describe('Dashboard', () => {
     });
 
     it('confirmDiscard reverts the snapshot and closes the popup', () => {
-      const { component } = setup();
-      const sections: SectionConfig[] = [{ id: 'alpha', title: 'Alpha' }];
-      component.sections.set(sections);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
-
-      component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      const { fixture, component } = setup();
+      enterEditModeWithCard(fixture, component);
+      component.removeCard('c1');
       component.cancelEdit();
       expect(component.discardDialogOpen()).toBe(true);
 
       component.confirmDiscard();
 
       expect(component.discardDialogOpen()).toBe(false);
-      expect(component.sections()).toEqual(sections);
+      expect(renderedIds(component)).toEqual(['c1']);
       expect(component.editMode()).toBe(false);
     });
 
-    it('cancelDiscard closes the popup and keeps the user in edit mode with their changes', () => {
-      const { component } = setup();
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
+    it('keeps the layout when confirmDiscard is called outside edit mode', () => {
+      const { fixture, component } = setup();
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      fixture.componentRef.setInput('savedLayout', {
+        version: 1,
+        cards: [],
+        removed: ['c1'],
+        removedSections: [],
+      });
 
-      component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      component.confirmDiscard();
+
+      expect(renderedIds(component)).toEqual([]);
+    });
+
+    it('cancelDiscard closes the popup and keeps the user in edit mode with their changes', () => {
+      const { fixture, component } = setup();
+      enterEditModeWithCard(fixture, component);
+      component.removeCard('c1');
       component.cancelEdit();
       expect(component.discardDialogOpen()).toBe(true);
 
@@ -664,7 +691,7 @@ describe('Dashboard', () => {
 
       expect(component.discardDialogOpen()).toBe(false);
       expect(component.editMode()).toBe(true);
-      expect(component.sections()).toEqual([{ id: 'beta', title: 'Beta' }]);
+      expect(renderedIds(component)).toEqual([]);
     });
 
     it('restores the GridStack layout from the card snapshot after discard', async () => {
@@ -685,16 +712,15 @@ describe('Dashboard', () => {
             toArray: () => nodes.map((node) => ({ options: node })),
           },
         });
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'card-1', component: 'mfp-a', x: 0, y: 0, w: 2, h: 10 },
         { id: 'card-2', component: 'mfp-b', x: 2, y: 0, w: 2, h: 10 },
       ]);
 
       component.enterEditMode();
-      component.cards.set([
-        { id: 'card-1', component: 'mfp-a', x: 2, y: 10, w: 2, h: 10 },
-        { id: 'card-2', component: 'mfp-b', x: 0, y: 0, w: 2, h: 10 },
-      ]);
+      Object.assign(nodes[0], { x: 2, y: 10 });
+      Object.assign(nodes[1], { x: 0, y: 0 });
+      component.onGridChange();
       component.cancelEdit();
       component.confirmDiscard();
       await fixture.whenStable();
@@ -713,11 +739,11 @@ describe('Dashboard', () => {
     const { fixture, component } = setup();
 
     fixture.componentRef.setInput('config', { title: 'T' });
-    component.sections.set([
+    setSections(fixture, [
       { id: 'alpha', title: 'Alpha' },
       { id: 'beta', title: 'Beta' },
     ]);
-    setCardsWithCatalogue(fixture, [
+    setCatalog(fixture, [
       { id: 'card-1', component: 'mfp-a', sectionId: 'alpha' },
       { id: 'card-2', component: 'mfp-b', sectionId: 'beta' },
       { id: 'card-3', component: 'mfp-c' },
@@ -726,10 +752,16 @@ describe('Dashboard', () => {
     component.removeSection('alpha');
     component.removeCard('card-3');
 
-    expect(component.sections()).toEqual([{ id: 'beta', title: 'Beta' }]);
-    expect(component.cards()).toEqual([
-      { id: 'card-2', component: 'mfp-b', sectionId: 'beta' },
+    expect(component['visibleSections']()).toEqual([
+      { id: 'beta', title: 'Beta' },
     ]);
+    expect(renderedIds(component)).toEqual(['card-2']);
+    expect(layoutOf(component)).toEqual({
+      version: 1,
+      cards: [{ id: 'card-2' }],
+      removed: ['card-3'],
+      removedSections: ['alpha'],
+    });
   });
 
   it('opens and closes the add-card dialog', () => {
@@ -746,50 +778,46 @@ describe('Dashboard', () => {
     const { fixture, component } = setup();
 
     fixture.componentRef.setInput('config', { title: 'T' });
-    component.cards.set([{ id: 'card-1', component: 'mfp-a' }]);
-    component.cardDialogOpen.set(true);
-
-    component.onCardsEdited({
-      added: [
-        {
-          id: 'template-card',
-          component: 'mfp-b',
-          label: 'Table',
-          h: 20,
-          componentInputs: { size: 'L' },
-        },
-      ],
-      removed: [],
-    });
-
-    expect(component.cards()).toEqual([
+    const [card, templateCard] = setCatalog(fixture, [
+      { id: 'card-1', component: 'mfp-a' },
       {
         id: 'template-card',
         component: 'mfp-b',
         label: 'Table',
         h: 20,
         componentInputs: { size: 'L' },
+        shownByDefault: false,
       },
-      { id: 'card-1', component: 'mfp-a' },
+    ]);
+    component.cardDialogOpen.set(true);
+
+    component.onCardsEdited({ added: [templateCard], removed: [] });
+
+    expect(component['resolvedCards']()).toEqual([templateCard, card]);
+    expect(layoutOf(component)?.cards).toEqual([
+      { id: 'template-card' },
+      { id: 'card-1' },
     ]);
     expect(component.cardDialogOpen()).toBe(false);
   });
 
   it('preserves the configured height when a card is removed and added again', () => {
-    const { component } = setup();
-    const card: CardConfig = {
-      id: 'card-1',
-      component: 'mfp-a',
-      w: 6,
-      h: 28,
-    };
-
-    component.cards.set([card]);
+    const { fixture, component } = setup();
+    const [card] = setCatalog(fixture, [
+      { id: 'card-1', component: 'mfp-a', w: 6, h: 28 },
+    ]);
 
     component.onCardsEdited({ added: [], removed: [card.id] });
-    component.onCardsEdited({ added: [{ ...card }], removed: [] });
+    expect(layoutOf(component)?.removed).toEqual(['card-1']);
+    component.onCardsEdited({ added: [card], removed: [] });
 
-    expect(component.cards()).toEqual([card]);
+    expect(component['resolvedCards']()).toEqual([card]);
+    expect(layoutOf(component)).toEqual({
+      version: 1,
+      cards: [{ id: 'card-1' }],
+      removed: [],
+      removedSections: [],
+    });
   });
 
   it('moves added loose cards to the front of the z-flow once the grid has them', () => {
@@ -802,18 +830,22 @@ describe('Dashboard', () => {
       title: 'T',
       zFlow: { cardHeight: 40, defaultCardSize: 'm' },
     });
-    component.cards.set([{ id: 'card-1', component: 'mfp-a' }]);
+    setSections(fixture, [{ id: 'section-1' }]);
+    const [, card, sectionCard] = setCatalog(fixture, [
+      { id: 'card-1', component: 'mfp-a' },
+      { id: 'card-2', component: 'mfp-b', shownByDefault: false },
+      {
+        id: 'section-card',
+        component: 'mfp-c',
+        sectionId: 'section-1',
+        shownByDefault: false,
+      },
+    ]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       grid: { engine },
     });
 
-    component.onCardsEdited({
-      added: [
-        { id: 'card-2', component: 'mfp-b' },
-        { id: 'section-card', component: 'mfp-c', sectionId: 'section-1' },
-      ],
-      removed: [],
-    });
+    component.onCardsEdited({ added: [card, sectionCard], removed: [] });
 
     engine.nodes = [{ id: 'card-1' }];
     component.onGridChange();
@@ -840,15 +872,15 @@ describe('Dashboard', () => {
       title: 'T',
       zFlow: { cardHeight: 40, defaultCardSize: 'm' },
     });
-    component.cards.set([{ id: 'card-1', component: 'mfp-a' }]);
+    const [, card] = setCatalog(fixture, [
+      { id: 'card-1', component: 'mfp-a' },
+      { id: 'card-2', component: 'mfp-b', shownByDefault: false },
+    ]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       grid: { engine },
     });
 
-    component.onCardsEdited({
-      added: [{ id: 'card-2', component: 'mfp-b' }],
-      removed: [],
-    });
+    component.onCardsEdited({ added: [card], removed: [] });
     component.onGridChange();
 
     expect(syncOrder).toHaveBeenCalledOnce();
@@ -1149,7 +1181,8 @@ describe('Dashboard', () => {
 
   it('preserves card constraint fields (maxH/maxW/minH/minW) through saveEdit', () => {
     const { fixture, component } = setup();
-    const cards: CardConfig[] = [
+
+    setCatalog(fixture, [
       {
         id: 'card-1',
         component: 'mfp-a',
@@ -1160,9 +1193,7 @@ describe('Dashboard', () => {
         minH: 1,
         minW: 2,
       },
-    ];
-
-    setCardsWithCatalogue(fixture, cards);
+    ]);
     (component as unknown as { gridStack: () => unknown }).gridStack = () => ({
       gridstackItems: {
         toArray: () => [{ options: { id: 'card-1', x: 1, y: 2 } }],
@@ -1174,12 +1205,13 @@ describe('Dashboard', () => {
 
     component.saveEdit();
 
-    expect(component.cards()[0]).toMatchObject({
+    expect(component['resolvedCards']()[0]).toMatchObject({
       maxH: 4,
       maxW: 6,
       minH: 1,
       minW: 2,
     });
+    expect(layoutOf(component)?.cards).toEqual([{ id: 'card-1', x: 1, y: 2 }]);
   });
 
   it('still closes the panel when no changes are made', () => {
@@ -1187,11 +1219,11 @@ describe('Dashboard', () => {
 
     fixture.componentRef.setInput('config', { title: 'T' });
     component.cardDialogOpen.set(true);
-    component.cards.set([{ id: 'card-1', component: 'mfp-a' }]);
+    setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
 
     component.onCardsEdited({ added: [], removed: [] });
 
-    expect(component.cards()).toEqual([{ id: 'card-1', component: 'mfp-a' }]);
+    expect(renderedIds(component)).toEqual(['card-1']);
     expect(component.cardDialogOpen()).toBe(false);
   });
 
@@ -1199,7 +1231,7 @@ describe('Dashboard', () => {
     const { fixture, component } = setup();
 
     fixture.componentRef.setInput('config', { title: 'T' });
-    component.cards.set([
+    setCatalog(fixture, [
       { id: 'card-1', component: 'mfp-a' },
       { id: 'card-2', component: 'mfp-b' },
     ]);
@@ -1207,7 +1239,8 @@ describe('Dashboard', () => {
 
     component.onCardsEdited({ added: [], removed: ['card-1'] });
 
-    expect(component.cards()).toEqual([{ id: 'card-2', component: 'mfp-b' }]);
+    expect(renderedIds(component)).toEqual(['card-2']);
+    expect(layoutOf(component)?.removed).toEqual(['card-1']);
     expect(component.cardDialogOpen()).toBe(false);
   });
 
@@ -1428,24 +1461,24 @@ describe('Dashboard', () => {
       expect(component['hasUnsavedChanges']()).toBe(false);
     });
 
-    it('flips to true when sections change while in edit mode', () => {
+    it('flips to true when a section is removed while in edit mode', () => {
       const { fixture, component } = setup();
       fixture.componentRef.setInput('config', { title: 'Operations' });
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
+      setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
       configureFor(component);
       fixture.detectChanges();
 
       component.enterEditMode();
       expect(component['hasUnsavedChanges']()).toBe(false);
 
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      component.removeSection('alpha');
       expect(component['hasUnsavedChanges']()).toBe(true);
     });
 
     it('flips to true when cards change while in edit mode', () => {
       const { fixture, component } = setup();
       fixture.componentRef.setInput('config', { title: 'Operations' });
-      component.cards.set([{ id: 'c1', component: 'mfp-a' }]);
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
       configureFor(component);
       fixture.detectChanges();
 
@@ -1480,14 +1513,66 @@ describe('Dashboard', () => {
       expect(component['hasUnsavedChanges']()).toBe(false);
     });
 
-    it('resets to false after saveEdit', () => {
+    it('stays false when cardCatalog and sections are reassigned while in edit mode', () => {
       const { fixture, component } = setup();
       fixture.componentRef.setInput('config', { title: 'Operations' });
+      setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+      setCatalog(fixture, [
+        { id: 'c1', component: 'mfp-a', label: 'Orders' },
+        { id: 's1', component: 'mfp-b', sectionId: 'alpha' },
+      ]);
       configureFor(component);
       fixture.detectChanges();
 
       component.enterEditMode();
-      component.sections.set([{ id: 'new', title: 'New' }]);
+      setSections(fixture, [{ id: 'alpha', title: 'Alpha (de)' }]);
+      setCatalog(fixture, [
+        { id: 'c1', component: 'mfp-a', label: 'Bestellungen' },
+        { id: 's1', component: 'mfp-b', sectionId: 'alpha' },
+      ]);
+      fixture.detectChanges();
+
+      expect(component['hasUnsavedChanges']()).toBe(false);
+      expect(component['looseCards']()[0].label).toBe('Bestellungen');
+      expect(component['visibleSections']()[0].title).toBe('Alpha (de)');
+    });
+
+    it('keeps the grid item options of a card when a catalog reassignment leaves its geometry unchanged', () => {
+      const { fixture, component } = setup();
+      setCatalog(fixture, [
+        { id: 'c1', component: 'mfp-a', label: 'Orders', x: 0, y: 0, w: 4 },
+        { id: 'c2', component: 'mfp-b', label: 'Tiles', x: 4, y: 0, w: 4 },
+      ]);
+      const before = component['gridItemOptions']();
+
+      setCatalog(fixture, [
+        {
+          id: 'c1',
+          component: 'mfp-a',
+          label: 'Bestellungen',
+          x: 0,
+          y: 0,
+          w: 4,
+        },
+        { id: 'c2', component: 'mfp-b', label: 'Kacheln', x: 4, y: 0, w: 6 },
+      ]);
+      const after = component['gridItemOptions']();
+
+      expect(after.get('c1')).toBe(before.get('c1'));
+      expect(after.get('c2')).not.toBe(before.get('c2'));
+      expect(after.get('c2')?.w).toBe(6);
+      expect(component['looseCards']()[0].label).toBe('Bestellungen');
+    });
+
+    it('resets to false after saveEdit', () => {
+      const { fixture, component } = setup();
+      fixture.componentRef.setInput('config', { title: 'Operations' });
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      configureFor(component);
+      fixture.detectChanges();
+
+      component.enterEditMode();
+      component.removeCard('c1');
       expect(component['hasUnsavedChanges']()).toBe(true);
 
       component.saveEdit();
@@ -1499,12 +1584,12 @@ describe('Dashboard', () => {
     it('resets to false after cancelEdit', () => {
       const { fixture, component } = setup();
       fixture.componentRef.setInput('config', { title: 'Operations' });
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
       configureFor(component);
       fixture.detectChanges();
 
       component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      component.removeCard('c1');
       expect(component['hasUnsavedChanges']()).toBe(true);
 
       component.cancelEdit();
@@ -1519,6 +1604,7 @@ describe('Dashboard', () => {
     it('renders the indicator only when there are unsaved changes', () => {
       const { fixture, component } = setup();
       fixture.componentRef.setInput('config', { title: 'Operations' });
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
       configureFor(component);
       fixture.detectChanges();
 
@@ -1527,7 +1613,7 @@ describe('Dashboard', () => {
       ).toBeNull();
 
       component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      component.removeCard('c1');
       fixture.detectChanges();
 
       const indicator = root(fixture).querySelector(
@@ -1542,13 +1628,12 @@ describe('Dashboard', () => {
   });
 
   describe('navigation guard (requestNavigation)', () => {
-    function enterEditWithDirty(component: Dashboard): void {
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
+    function enterEditWithDirty(fixture: Fixture, component: Dashboard): void {
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      mockEmptyGrid(component);
       component.enterEditMode();
       // Make the snapshot diverge so hasUnsavedChanges() flips to true.
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      component.removeCard('c1');
     }
 
     it('runs the proceed callback synchronously and returns true when there are no unsaved changes', () => {
@@ -1563,8 +1648,8 @@ describe('Dashboard', () => {
     });
 
     it('queues the navigation and opens the unsaved-changes dialog when there are unsaved changes', () => {
-      const { component } = setup();
-      enterEditWithDirty(component);
+      const { fixture, component } = setup();
+      enterEditWithDirty(fixture, component);
       let ran = 0;
 
       const result = component.requestNavigation(() => ran++);
@@ -1575,8 +1660,8 @@ describe('Dashboard', () => {
     });
 
     it('Save persists the changes, closes the dialog, and runs the queued navigation', () => {
-      const { component } = setup();
-      enterEditWithDirty(component);
+      const { fixture, component } = setup();
+      enterEditWithDirty(fixture, component);
       let ran = 0;
       let savedPayload: unknown = null;
       component.saved.subscribe((p) => (savedPayload = p));
@@ -1591,13 +1676,8 @@ describe('Dashboard', () => {
     });
 
     it('Discard reverts the snapshot, closes the dialog, and runs the queued navigation', () => {
-      const { component } = setup();
-      const original: SectionConfig[] = [{ id: 'alpha', title: 'Alpha' }];
-      component.sections.set(original);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
-      component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      const { fixture, component } = setup();
+      enterEditWithDirty(fixture, component);
       let ran = 0;
 
       component.requestNavigation(() => ran++);
@@ -1605,13 +1685,13 @@ describe('Dashboard', () => {
 
       expect(component.unsavedNavDialogOpen()).toBe(false);
       expect(component.editMode()).toBe(false);
-      expect(component.sections()).toEqual(original);
+      expect(renderedIds(component)).toEqual(['c1']);
       expect(ran).toBe(1);
     });
 
     it('Cancel closes the dialog, drops the queued navigation, and keeps the user in edit mode', () => {
-      const { component } = setup();
-      enterEditWithDirty(component);
+      const { fixture, component } = setup();
+      enterEditWithDirty(fixture, component);
       let ran = 0;
 
       component.requestNavigation(() => ran++);
@@ -1623,8 +1703,8 @@ describe('Dashboard', () => {
     });
 
     it('a fresh requestNavigation replaces an already-pending one (the new callback wins on Save)', () => {
-      const { component } = setup();
-      enterEditWithDirty(component);
+      const { fixture, component } = setup();
+      enterEditWithDirty(fixture, component);
       let firstRan = 0;
       let secondRan = 0;
 
@@ -1642,11 +1722,10 @@ describe('Dashboard', () => {
       const { fixture, component } = setup();
       fixture.componentRef.setInput('config', { title: 'Operations' });
       fixture.detectChanges();
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      mockEmptyGrid(component);
       component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      component.removeCard('c1');
 
       const event = new Event('beforeunload', { cancelable: true });
       const preventSpy = vi.spyOn(event, 'preventDefault');
@@ -1675,11 +1754,10 @@ describe('Dashboard', () => {
       const { fixture, component } = setup();
       fixture.componentRef.setInput('config', { title: 'Operations' });
       fixture.detectChanges();
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      (component as unknown as { gridStack: () => unknown }).gridStack =
-        () => ({ gridstackItems: { toArray: () => [] } });
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      mockEmptyGrid(component);
       component.enterEditMode();
-      component.sections.set([{ id: 'beta', title: 'Beta' }]);
+      component.removeCard('c1');
 
       fixture.destroy();
 
@@ -1696,7 +1774,7 @@ describe('Dashboard', () => {
       const { fixture, component } = setup();
 
       fixture.componentRef.setInput('config', { editable: true });
-      setCardsWithCatalogue(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
+      setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
       component.editMode.set(true);
       fixture.detectChanges();
 
@@ -1715,7 +1793,7 @@ describe('Dashboard', () => {
         editable: true,
         zFlow: { cardHeight: 30, defaultCardSize: 'm' },
       });
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'card-1', component: 'mfp-a', label: 'Operations' },
       ]);
       component.editMode.set(true);
@@ -1912,7 +1990,7 @@ describe('Dashboard', () => {
         title: 'T',
         zFlow: { cardHeight: 30, defaultCardSize: 'm' },
       });
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'loose-1', component: 'mfp-a', h: 50, maxH: 55 },
         { id: 'loose-2', component: 'mfp-b', h: 20 },
       ]);
@@ -1971,7 +2049,7 @@ describe('Dashboard', () => {
       const { fixture, component } = setup();
 
       fixture.componentRef.setInput('config', { title: 'T' });
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'loose-1', component: 'mfp-a', h: 50, maxH: 55 },
       ]);
       fixture.detectChanges();
@@ -1984,7 +2062,7 @@ describe('Dashboard', () => {
       const { fixture, component } = setup();
 
       fixture.componentRef.setInput('config', { title: 'T' });
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'loose-1', component: 'mfp-a', h: 'auto', maxH: 55 },
       ]);
       fixture.detectChanges();
@@ -2001,7 +2079,7 @@ describe('Dashboard', () => {
         title: 'T',
         zFlow: { cardHeight: 30, defaultCardSize: 'm' },
       });
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         {
           id: 'section-card',
           component: 'mfp-a',
@@ -2029,7 +2107,7 @@ describe('Dashboard', () => {
         title: 'T',
         zFlow: { cardHeight: 30, defaultCardSize: 'm' },
       });
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'default', component: 'mfp-a', w: 2, minW: 1, maxW: 3 },
         { id: 'small', component: 'mfp-b', size: 's' },
         { id: 'wide', component: 'mfp-c', size: 'xl' },
@@ -2054,7 +2132,7 @@ describe('Dashboard', () => {
         title: 'T',
         zFlow: { cardHeight: 30, defaultCardSize: 's' },
       });
-      setCardsWithCatalogue(fixture, [{ id: 'c1', component: 'mfp-a', w: 2 }]);
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a', w: 2 }]);
       fixture.detectChanges();
 
       const [card] = component['looseCards']();
@@ -2069,7 +2147,7 @@ describe('Dashboard', () => {
         title: 'T',
         zFlow: { cardHeight: 30, defaultCardSize: 'm' },
       });
-      setCardsWithCatalogue(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
       component['zFlowColumns'].set(12);
       fixture.detectChanges();
       expect(component['looseCards']()[0].w).toBe(8);
@@ -2218,7 +2296,7 @@ describe('Dashboard', () => {
 
     it('exposes the resolved card size on each loose grid item', () => {
       const { fixture } = zFlowSetup('s');
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'c1', component: 'mfp-a' },
         { id: 'c2', component: 'mfp-b', size: 'xl' },
       ]);
@@ -2232,7 +2310,7 @@ describe('Dashboard', () => {
 
     it('exposes the column span of each loose grid item', () => {
       const { fixture, engine } = zFlowSetup('s');
-      setCardsWithCatalogue(fixture, [
+      setCatalog(fixture, [
         { id: 'c1', component: 'mfp-a' },
         { id: 'c2', component: 'mfp-b', size: 'm' },
         { id: 'c3', component: 'mfp-c', size: 'l' },
@@ -2253,9 +2331,7 @@ describe('Dashboard', () => {
     it('does not expose card sizes outside zFlow', () => {
       const { fixture } = setup();
       fixture.componentRef.setInput('config', { title: 'T' });
-      setCardsWithCatalogue(fixture, [
-        { id: 'c1', component: 'mfp-a', size: 'xl' },
-      ]);
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a', size: 'xl' }]);
       fixture.detectChanges();
 
       expect(root(fixture).querySelector('[data-card-size]')).toBeNull();
@@ -2263,27 +2339,35 @@ describe('Dashboard', () => {
     });
 
     it('gives added loose cards without a size the defaultCardSize', () => {
-      const { component } = zFlowSetup('s');
+      const { fixture, component } = zFlowSetup('s');
+      setSections(fixture, [{ id: 'alpha' }]);
+      const added = setCatalog(fixture, [
+        { id: 'plain', component: 'mfp-a', shownByDefault: false },
+        { id: 'sized', component: 'mfp-b', size: 'xl', shownByDefault: false },
+        {
+          id: 'in-section',
+          component: 'mfp-c',
+          sectionId: 'alpha',
+          shownByDefault: false,
+        },
+      ]);
 
-      component.onCardsEdited({
-        added: [
-          { id: 'plain', component: 'mfp-a' },
-          { id: 'sized', component: 'mfp-b', size: 'xl' },
-          { id: 'in-section', component: 'mfp-c', sectionId: 'alpha' },
-        ],
-        removed: [],
-      });
+      component.onCardsEdited({ added, removed: [] });
 
-      expect(component.cards()).toEqual([
-        { id: 'plain', component: 'mfp-a', size: 's' },
-        { id: 'sized', component: 'mfp-b', size: 'xl' },
-        { id: 'in-section', component: 'mfp-c', sectionId: 'alpha' },
+      expect(
+        component['looseCards']().map(({ id, size }) => ({ id, size })),
+      ).toEqual([
+        { id: 'plain', size: 's' },
+        { id: 'sized', size: 'xl' },
+      ]);
+      expect(component['sectionCards']()('alpha').map((c) => c.id)).toEqual([
+        'in-section',
       ]);
     });
 
-    it('writes the size a card snapped to back into the card config', () => {
-      const { component, engine } = zFlowSetup('m');
-      component.cards.set([
+    it('writes the size a card snapped to back into the layout', () => {
+      const { fixture, component, engine } = zFlowSetup('m');
+      setCatalog(fixture, [
         { id: 'c1', component: 'mfp-a' },
         { id: 'c2', component: 'mfp-b', size: 's' },
       ]);
@@ -2294,28 +2378,28 @@ describe('Dashboard', () => {
 
       component.onGridChange();
 
-      expect(component.cards()).toEqual([
-        { id: 'c1', component: 'mfp-a', size: 'xl' },
-        { id: 'c2', component: 'mfp-b', size: 's' },
+      expect(layoutOf(component)?.cards).toEqual([
+        { id: 'c1', size: 'xl' },
+        { id: 'c2' },
       ]);
+      expect(component['looseCards']()[0].size).toBe('xl');
     });
 
-    it('leaves the cards untouched when no card changed size', () => {
-      const { component, engine } = zFlowSetup('m');
-      const cards: CardConfig[] = [{ id: 'c1', component: 'mfp-a' }];
-      component.cards.set(cards);
+    it('leaves the layout untouched when no card changed size', () => {
+      const { fixture, component, engine } = zFlowSetup('m');
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
       engine.nodes = [
         { id: 'c1', x: 0, y: 0, w: 8, h: 30, size: 'm' },
       ] as ZFlowGridStackNode[];
 
       component.onGridChange();
 
-      expect(component.cards()).toBe(cards);
+      expect(layoutOf(component)).toBeNull();
     });
 
     it('saves the size of every loose card', () => {
       const { fixture, component, engine } = zFlowSetup('m');
-      setCardsWithCatalogue(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
       fixture.detectChanges();
       component.enterEditMode();
       engine.nodes = [
@@ -2327,18 +2411,10 @@ describe('Dashboard', () => {
       component.saveEdit();
 
       expect(saved).toHaveBeenCalledWith({
-        sections: [],
-        cards: [
-          {
-            id: 'c1',
-            component: 'mfp-a',
-            x: 0,
-            y: 0,
-            w: 8,
-            h: 30,
-            size: 'm',
-          },
-        ],
+        version: 1,
+        cards: [{ id: 'c1', x: 0, y: 0, w: 8, h: 30, size: 'm' }],
+        removed: [],
+        removedSections: [],
       });
     });
   });
@@ -2561,7 +2637,7 @@ describe('Dashboard', () => {
       fixture.componentRef.setInput('loading', true);
       fixture.detectChanges();
 
-      setCardsWithCatalogue(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
+      setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
       fixture.componentRef.setInput('loading', false);
       fixture.detectChanges();
 
@@ -2579,6 +2655,44 @@ describe('Dashboard', () => {
 
       expect(component.loading()).toBe(true);
       expect(component.loadingDelay()).toBe(500);
+    });
+
+    it('does not enter edit mode while loading', () => {
+      const { fixture, component } = setup();
+      fixture.componentRef.setInput('config', { editable: true });
+      fixture.componentRef.setInput('loading', true);
+      mockEmptyGrid(component);
+
+      component.enterEditMode();
+      component.enterEditModeAndEditCards();
+
+      expect(component.editMode()).toBe(false);
+      expect(component.cardDialogOpen()).toBe(false);
+    });
+
+    it('does not save while loading, so a save before the catalog arrives keeps the layout', () => {
+      const { fixture, component } = setup();
+      const saved = vi.fn();
+      fixture.componentRef.setInput('config', { editable: true });
+      setCatalog(fixture, [{ id: 'c1', component: 'mfp-a' }]);
+      mockEmptyGrid(component);
+      component.saved.subscribe(saved);
+      component.enterEditMode();
+      component.removeCard('c1');
+      fixture.componentRef.setInput('loading', true);
+
+      component.saveEdit();
+      component.requestNavigation(vi.fn());
+      component.onUnsavedNavSave();
+
+      expect(saved).not.toHaveBeenCalled();
+      expect(component.editMode()).toBe(true);
+      expect(component.unsavedNavDialogOpen()).toBe(true);
+
+      fixture.componentRef.setInput('loading', false);
+      component.saveEdit();
+
+      expect(saved).toHaveBeenCalledOnce();
     });
 
     describe('grace period', () => {
@@ -2820,24 +2934,32 @@ describe('Dashboard', () => {
       fixture.detectChanges();
       expect(emptyState(fixture)).not.toBeNull();
 
-      setCardsWithCatalogue(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
+      setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
       fixture.detectChanges();
       expect(emptyState(fixture)).toBeNull();
     });
 
-    it('shows the empty state only when no catalogue card is selected, including section cards', () => {
+    it('shows the empty state when no addable card is on the dashboard, even with fixed section cards', () => {
       const { fixture, component } = setup();
 
       fixture.componentRef.setInput('config', { editable: true });
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'loose-1', component: 'mfp-c' },
-      ]);
-      component.sections.set([
+      setSections(fixture, [
         { id: 'recent', title: 'Recently accessed services' },
       ]);
-      component.cards.set([
-        { id: 'ras-1', component: 'mfp-a', sectionId: 'recent' },
-        { id: 'ras-2', component: 'mfp-b', sectionId: 'recent' },
+      const [, , looseCard] = setCatalog(fixture, [
+        {
+          id: 'ras-1',
+          component: 'mfp-a',
+          sectionId: 'recent',
+          addable: false,
+        },
+        {
+          id: 'ras-2',
+          component: 'mfp-b',
+          sectionId: 'recent',
+          addable: false,
+        },
+        { id: 'loose-1', component: 'mfp-c', shownByDefault: false },
       ]);
       fixture.detectChanges();
 
@@ -2846,12 +2968,8 @@ describe('Dashboard', () => {
       ).not.toBeNull();
       expect(emptyState(fixture)).not.toBeNull();
 
-      component.cards.update((cards) => [
-        ...cards,
-        { id: 'loose-1', component: 'mfp-c', sectionId: 'recent' },
-      ]);
+      component.onCardsEdited({ added: [looseCard], removed: [] });
       fixture.detectChanges();
-      expect(component['looseCards']()).toEqual([]);
       expect(emptyState(fixture)).toBeNull();
 
       component.onCardsEdited({ added: [], removed: ['loose-1'] });
@@ -2899,7 +3017,7 @@ describe('Dashboard', () => {
       const { fixture } = setup();
 
       fixture.componentRef.setInput('config', { editable: false });
-      setCardsWithCatalogue(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
+      setCatalog(fixture, [{ id: 'card-1', component: 'mfp-a' }]);
       fixture.detectChanges();
 
       expect(emptyState(fixture)).toBeNull();
@@ -2907,8 +3025,8 @@ describe('Dashboard', () => {
     });
   });
 
-  describe('merge with availableCards', () => {
-    const catalogueEntry: CardConfig = {
+  describe('card catalog and saved layout', () => {
+    const ordersEntry: CatalogEntry = {
       id: 'orders',
       label: 'Orders',
       component: 'mfp-orders',
@@ -2920,124 +3038,301 @@ describe('Dashboard', () => {
       componentTemplate: { actions: [{ key: 'export', text: 'Export' }] },
     };
 
-    it('takes x, y, w, h and size from the saved loose card and everything else from the catalogue entry with the same id', () => {
-      const { fixture, component } = setup();
+    function setSavedLayout(
+      fixture: Fixture,
+      layout: Partial<DashboardLayout>,
+    ): void {
+      fixture.componentRef.setInput('savedLayout', {
+        version: 1,
+        cards: [],
+        removed: [],
+        removedSections: [],
+        ...layout,
+      });
+    }
 
-      fixture.componentRef.setInput('availableCards', [catalogueEntry]);
-      component.cards.set([
-        {
-          id: 'orders',
-          label: 'Bestellungen',
-          component: 'mfp-old-orders',
-          x: 1,
-          y: 2,
-          w: 3,
-          h: 30,
-          size: 'xl',
-          componentInputs: { region: 'US' },
-        },
+    it('shows every shownByDefault card at its default placement when there is no saved layout', () => {
+      const { fixture, component } = setup();
+      const [orders] = setCatalog(fixture, [
+        ordersEntry,
+        { id: 'optional', component: 'mfp-optional', shownByDefault: false },
       ]);
+      fixture.detectChanges();
+
+      expect(component['looseCards']()).toEqual([orders]);
+      expect(root(fixture).querySelectorAll('gridstack-item')).toHaveLength(1);
+    });
+
+    it('takes x, y, w, h and size from the placement and everything else from the catalog entry', () => {
+      const { fixture, component } = setup();
+      const [orders] = setCatalog(fixture, [ordersEntry]);
+      setSavedLayout(fixture, {
+        cards: [{ id: 'orders', x: 1, y: 2, w: 3, h: 30, size: 'xl' }],
+      });
 
       expect(component['looseCards']()).toEqual([
-        {
-          ...catalogueEntry,
-          x: 1,
-          y: 2,
-          w: 3,
-          h: 30,
-          size: 'xl',
-        },
+        { ...orders, x: 1, y: 2, w: 3, h: 30, size: 'xl' },
       ]);
     });
 
-    it('falls back to the catalogue entry for layout fields the saved card omits', () => {
+    it('falls back to the catalog entry for layout fields the placement omits', () => {
       const { fixture, component } = setup();
-
-      fixture.componentRef.setInput('availableCards', [catalogueEntry]);
-      component.cards.set([{ id: 'orders', component: 'mfp-orders' }]);
+      setCatalog(fixture, [ordersEntry]);
+      setSavedLayout(fixture, { cards: [{ id: 'orders' }] });
 
       expect(component['looseCards']()[0]).toMatchObject({ w: 4, h: 40 });
     });
 
-    it('adds no layout keys that neither the card nor its catalogue entry sets', () => {
+    it('adds no layout keys that neither the placement nor the catalog entry sets', () => {
       const { fixture, component } = setup();
-
-      fixture.componentRef.setInput('availableCards', [
-        { id: 'orders', component: 'mfp-orders', sectionId: 'alpha' },
-      ]);
-      component.cards.set([{ id: 'orders', component: 'mfp-orders' }]);
+      setCatalog(fixture, [{ id: 'orders', component: 'mfp-orders' }]);
+      setSavedLayout(fixture, { cards: [{ id: 'orders' }] });
 
       expect(Object.keys(component['looseCards']()[0]).sort()).toEqual([
+        'addable',
         'component',
         'id',
+        'shownByDefault',
       ]);
     });
 
-    it('drops a loose card whose id is not in availableCards', () => {
+    it('shows a shownByDefault card that is new since the layout was saved', () => {
       const { fixture, component } = setup();
-
-      fixture.componentRef.setInput('availableCards', [catalogueEntry]);
-      component.cards.set([
-        { id: 'orders', component: 'mfp-orders' },
-        { id: 'retired', component: 'mfp-retired' },
+      setCatalog(fixture, [
+        ordersEntry,
+        { id: 'new-card', component: 'mfp-new' },
+        { id: 'optional', component: 'mfp-optional', shownByDefault: false },
       ]);
+      setSavedLayout(fixture, { cards: [{ id: 'orders', x: 0, y: 0 }] });
+
+      expect(renderedIds(component)).toEqual(['orders', 'new-card']);
+    });
+
+    it('keeps a default card the user removed removed', () => {
+      const { fixture, component } = setup();
+      setCatalog(fixture, [ordersEntry, { id: 'tile', component: 'mfp-tile' }]);
+      setSavedLayout(fixture, {
+        cards: [{ id: 'tile' }],
+        removed: ['orders'],
+      });
+
+      expect(renderedIds(component)).toEqual(['tile']);
+    });
+
+    it('shows a placed card whatever its flags say', () => {
+      const { fixture, component } = setup();
+      setCatalog(fixture, [{ ...ordersEntry, shownByDefault: false }]);
+      setSavedLayout(fixture, { cards: [{ id: 'orders' }] });
+
+      expect(renderedIds(component)).toEqual(['orders']);
+    });
+
+    it('does not render a placement whose id is not in cardCatalog and leaves it out of saved', () => {
+      const { fixture, component } = setup();
+      const emitted: DashboardLayout[] = [];
+      setCatalog(fixture, [ordersEntry]);
+      setSavedLayout(fixture, {
+        cards: [{ id: 'orders' }, { id: 'retired', x: 4, y: 0 }],
+      });
+      component.saved.subscribe((value) => emitted.push(value));
       fixture.detectChanges();
 
-      expect(component['looseCards']().map((card) => card.id)).toEqual([
+      expect(renderedIds(component)).toEqual(['orders']);
+      expect(root(fixture).querySelectorAll('gridstack-item')).toHaveLength(1);
+
+      component.enterEditMode();
+      component.saveEdit();
+
+      expect(emitted[0].cards.map((placement) => placement.id)).toEqual([
         'orders',
       ]);
-      expect(root(fixture).querySelectorAll('gridstack-item')).toHaveLength(1);
     });
 
-    it('drops every loose card when availableCards is empty', () => {
+    it('renders nothing from the saved layout while cardCatalog is empty', () => {
       const { fixture, component } = setup();
-
-      component.cards.set([{ id: 'orders', component: 'mfp-orders' }]);
+      setSavedLayout(fixture, { cards: [{ id: 'orders' }] });
       fixture.detectChanges();
 
       expect(component['looseCards']()).toEqual([]);
       expect(root(fixture).querySelector('gridstack-item')).toBeNull();
     });
 
-    it('keeps section cards as passed, whether or not the catalogue has an entry with the same id', () => {
+    it('takes the content of section cards from the catalog and saves only their id', () => {
       const { fixture, component } = setup();
-      const sectionCards: CardConfig[] = [
+      const emitted: DashboardLayout[] = [];
+      setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+      const [sectionCard] = setCatalog(fixture, [
         {
-          id: 'orders',
-          label: 'Section orders',
-          component: 'mfp-section-orders',
+          id: 'tile',
+          label: 'Tile (v2)',
+          component: 'mfp-tile',
           sectionId: 'alpha',
+          componentInputs: { version: 2 },
+          w: 8,
         },
-        { id: 'tile', component: 'mfp-tile', sectionId: 'alpha' },
-      ];
-
-      fixture.componentRef.setInput('availableCards', [catalogueEntry]);
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      component.cards.set(sectionCards);
-
-      expect(component['sectionCards']()('alpha')).toEqual(sectionCards);
-    });
-
-    it('emits the merged cards without the dropped ones on save', () => {
-      const { fixture, component } = setup();
-      const emitted: { sections: SectionConfig[]; cards: CardConfig[] }[] = [];
-
-      fixture.componentRef.setInput('availableCards', [catalogueEntry]);
-      component.cards.set([
-        { id: 'orders', label: 'Stale', component: 'mfp-orders' },
-        { id: 'retired', component: 'mfp-retired' },
-        { id: 'tile', component: 'mfp-tile', sectionId: 'alpha' },
       ]);
+      setSavedLayout(fixture, { cards: [{ id: 'tile', w: 2 }] });
       component.saved.subscribe((value) => emitted.push(value));
-      component.enterEditMode();
 
+      expect(component['sectionCards']()('alpha')).toEqual([sectionCard]);
+
+      component.enterEditMode();
       component.saveEdit();
 
-      expect(emitted[0]?.cards).toEqual([
-        { ...catalogueEntry, x: undefined, y: undefined },
-        { id: 'tile', component: 'mfp-tile', sectionId: 'alpha' },
+      expect(emitted[0].cards).toEqual([{ id: 'tile' }]);
+    });
+
+    it('does not render removed sections and their cards, and keeps them removed on save', () => {
+      const { fixture, component } = setup();
+      const emitted: DashboardLayout[] = [];
+      setSections(fixture, [
+        { id: 'alpha', title: 'Alpha' },
+        { id: 'beta', title: 'Beta' },
       ]);
-      expect(component.cards()).toEqual(emitted[0]?.cards);
+      setCatalog(fixture, [
+        { id: 'a1', component: 'mfp-a', sectionId: 'alpha' },
+        { id: 'b1', component: 'mfp-b', sectionId: 'beta' },
+      ]);
+      setSavedLayout(fixture, {
+        cards: [{ id: 'a1' }, { id: 'b1' }],
+        removedSections: ['alpha'],
+      });
+      component.saved.subscribe((value) => emitted.push(value));
+      fixture.detectChanges();
+
+      expect(
+        root(fixture).querySelector('[data-testid="dashboard-section-alpha"]'),
+      ).toBeNull();
+      expect(
+        root(fixture).querySelector('[data-testid="dashboard-section-beta"]'),
+      ).not.toBeNull();
+      expect(renderedIds(component)).toEqual(['b1']);
+
+      component.enterEditMode();
+      component.saveEdit();
+
+      expect(emitted[0]).toEqual({
+        version: 1,
+        cards: [{ id: 'b1' }],
+        removed: [],
+        removedSections: ['alpha'],
+      });
+    });
+
+    it('does not render cards whose section is not in sections and leaves them out of saved', () => {
+      const { fixture, component } = setup();
+      const emitted: DashboardLayout[] = [];
+      setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+      setCatalog(fixture, [
+        { id: 'a1', component: 'mfp-a', sectionId: 'alpha' },
+        { id: 'm1', component: 'mfp-m', sectionId: 'monitoring' },
+      ]);
+      component.saved.subscribe((value) => emitted.push(value));
+
+      expect(renderedIds(component)).toEqual(['a1']);
+
+      component.enterEditMode();
+      component.saveEdit();
+
+      expect(emitted[0].cards).toEqual([{ id: 'a1' }]);
+    });
+
+    it('records a removed default card in removed and saves it', () => {
+      const { fixture, component } = setup();
+      const emitted: DashboardLayout[] = [];
+      setCatalog(fixture, [
+        ordersEntry,
+        { id: 'optional', component: 'mfp-optional', shownByDefault: false },
+      ]);
+      setSavedLayout(fixture, {
+        cards: [{ id: 'orders' }, { id: 'optional' }],
+      });
+      component.saved.subscribe((value) => emitted.push(value));
+
+      component.enterEditMode();
+      component.removeCard('orders');
+      component.removeCard('optional');
+      component.saveEdit();
+
+      expect(emitted[0]).toEqual({
+        version: 1,
+        cards: [],
+        removed: ['orders'],
+        removedSections: [],
+      });
+    });
+
+    it('uses the first catalog entry when two entries share an id', () => {
+      const { fixture, component } = setup();
+      vi.spyOn(console, 'warn').mockReturnValue(undefined);
+      const [first] = setCatalog(fixture, [
+        ordersEntry,
+        { ...ordersEntry, label: 'Duplicate' },
+      ]);
+
+      expect(component['resolvedCards']()).toEqual([first]);
+    });
+
+    it('lists the catalog without cards of hidden sections in the Edit Cards dialog', () => {
+      const { fixture, component } = setup();
+      setSections(fixture, [
+        { id: 'alpha', title: 'Alpha' },
+        { id: 'beta', title: 'Beta' },
+      ]);
+      setCatalog(fixture, [
+        ordersEntry,
+        { id: 'a1', component: 'mfp-a', sectionId: 'alpha' },
+        { id: 'b1', component: 'mfp-b', sectionId: 'beta' },
+        { id: 'm1', component: 'mfp-m', sectionId: 'monitoring' },
+      ]);
+      setSavedLayout(fixture, { removedSections: ['beta'] });
+
+      expect(component['editCardsCatalog']().map((card) => card.id)).toEqual([
+        'orders',
+        'a1',
+      ]);
+    });
+
+    describe('dev warnings', () => {
+      it('warns about a catalog entry that is neither shownByDefault nor addable', () => {
+        const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
+        const { fixture } = setup();
+        setCatalog(fixture, [
+          {
+            id: 'hidden',
+            component: 'mfp-hidden',
+            shownByDefault: false,
+            addable: false,
+          },
+        ]);
+        fixture.detectChanges();
+
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('"hidden"'));
+      });
+
+      it('warns about two catalog entries with the same id', () => {
+        const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
+        const { fixture } = setup();
+        setCatalog(fixture, [ordersEntry, ordersEntry]);
+        fixture.detectChanges();
+
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('more than one entry with id "orders"'),
+        );
+      });
+
+      it('does not warn about a valid catalog', () => {
+        const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
+        const { fixture } = setup();
+        setCatalog(fixture, [
+          ordersEntry,
+          { id: 'fixed', component: 'mfp-fixed', addable: false },
+          { id: 'optional', component: 'mfp-optional', shownByDefault: false },
+        ]);
+        fixture.detectChanges();
+
+        expect(warn).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -3046,9 +3341,7 @@ describe('Dashboard', () => {
       const { fixture, component } = setup();
       const emitted: { cardId: string; key: string }[] = [];
 
-      setCardsWithCatalogue(fixture, [
-        { id: 'orders', component: 'mfp-orders' },
-      ]);
+      setCatalog(fixture, [{ id: 'orders', component: 'mfp-orders' }]);
       component.cardAction.subscribe((value) => emitted.push(value));
       fixture.detectChanges();
 
@@ -3063,8 +3356,8 @@ describe('Dashboard', () => {
       const { fixture, component } = setup();
       const emitted: { cardId: string; key: string }[] = [];
 
-      component.sections.set([{ id: 'alpha', title: 'Alpha' }]);
-      component.cards.set([
+      setSections(fixture, [{ id: 'alpha', title: 'Alpha' }]);
+      setCatalog(fixture, [
         { id: 'tile', component: 'mfp-tile', sectionId: 'alpha' },
       ]);
       component.cardAction.subscribe((value) => emitted.push(value));

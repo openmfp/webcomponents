@@ -91,9 +91,9 @@
     },
     "handlebars": "^4.7.10",
     "http-proxy-middleware": "4.2.2",
-    "i18next": "27.2.14",
+    "i18next": "27.2.15",
     "nodemon": {
-      "minimatch": "11.0.18"
+      "minimatch": "11.0.19"
     },
     "shell-quote": "^1.11.0",
     "terser": "5.51.4",

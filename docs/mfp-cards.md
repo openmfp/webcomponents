@@ -18,11 +18,11 @@ The DataFetchTable card displays rows from a local resource or an HTTP response.
 #### Add DataFetchTable to a Dashboard as a web component
 
 1. Load both `mfp-wc-dashboard.js` and `mfp-webcomponents.js`.
-2. Add a card with `component: 'mfp-wc-data-fetch-table-card'` and set `label` to the card title.
+2. Add a catalog entry with `component: 'mfp-wc-data-fetch-table-card'`, set `label` to the card title, and set `shownByDefault` and `addable`.
 3. Pass the table inputs in `componentInputs`.
 
 ```js
-dashboard.cards = [
+dashboard.cardCatalog = [
   {
     id: 'destinations',
     label: 'Destinations',
@@ -38,6 +38,8 @@ dashboard.cards = [
         path: 'data.rows',
       },
     },
+    shownByDefault: true,
+    addable: true,
   },
 ];
 ```
@@ -170,11 +172,11 @@ export class MyComponent {
 #### Add DataFetchList to a Dashboard as a web component
 
 1. Load both `mfp-wc-dashboard.js` and `mfp-webcomponents.js`.
-2. Add a card with `component: 'mfp-wc-data-fetch-list-card'` and set `label` to the card title.
+2. Add a catalog entry with `component: 'mfp-wc-data-fetch-list-card'`, set `label` to the card title, and set `shownByDefault` and `addable`.
 3. Pass the list inputs in `componentInputs`.
 
 ```js
-dashboard.cards = [
+dashboard.cardCatalog = [
   {
     id: 'subaccounts',
     label: 'Affected Subaccounts',
@@ -188,6 +190,8 @@ dashboard.cards = [
       fieldDefinition: { property: 'name' },
       status: { text: '{{$length}} Subaccounts', state: 'Critical' },
     },
+    shownByDefault: true,
+    addable: true,
   },
 ];
 ```
@@ -276,7 +280,7 @@ For each hook, a callable value in the card's `componentInputs` (`beforeRequest`
 In a Dashboard card, `componentTemplate.actions` adds an overflow menu to the card header. When the user chooses an action, the Dashboard calls `onCardAction(key)` on the card. The DataFetchTable and DataFetchList cards pass the key to their `actionsHook` input, `(key: string) => void | Promise<void>`:
 
 ```js
-dashboard.cards = [
+dashboard.cardCatalog = [
   {
     id: 'subaccounts',
     label: 'Subaccounts',
@@ -299,6 +303,8 @@ dashboard.cards = [
           window.open('https://cockpit.example.com/subaccounts');
       },
     },
+    shownByDefault: true,
+    addable: true,
   },
 ];
 ```

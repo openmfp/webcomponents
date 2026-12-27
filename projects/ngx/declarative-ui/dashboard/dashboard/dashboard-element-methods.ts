@@ -14,6 +14,11 @@ const VOID_METHODS = [
   'onUnsavedNavCancel',
 ] as const satisfies readonly (keyof Dashboard)[];
 
+const MIGRATION_GUIDE_URL =
+  'https://github.com/openmfp/webcomponents/blob/main/docs/migration-3.0.md';
+
+const REMOVED_PROPERTIES = ['cards', 'availableCards'] as const;
+
 /** Reads the live Angular component instance backing an `@angular/elements` custom element. */
 function getInstance(element: unknown): Dashboard | undefined {
   return (
@@ -62,4 +67,38 @@ export function defineDashboardElementMethods(
       writable: true,
     });
   }
+}
+
+export function defineRemovedDashboardProperties(
+  elementCtor: CustomElementConstructor,
+): void {
+  const proto = elementCtor.prototype;
+
+  for (const name of REMOVED_PROPERTIES) {
+    Object.defineProperty(proto, name, {
+      set(): void {
+        console.error(
+          `<mfp-wc-dashboard>: "${name}" was removed in 3.0.0. Pass every card the app offers as "cardCatalog" and the user's stored layout as "savedLayout". See ${MIGRATION_GUIDE_URL}`,
+        );
+      },
+      configurable: true,
+    });
+  }
+
+  const connectedCallback = proto.connectedCallback as
+    ((this: HTMLElement) => void) | undefined;
+  Object.defineProperty(proto, 'connectedCallback', {
+    value(this: HTMLElement): void {
+      for (const name of REMOVED_PROPERTIES) {
+        if (Object.prototype.hasOwnProperty.call(this, name)) {
+          const value: unknown = Reflect.get(this, name);
+          Reflect.deleteProperty(this, name);
+          Reflect.set(this, name, value);
+        }
+      }
+      connectedCallback?.call(this);
+    },
+    configurable: true,
+    writable: true,
+  });
 }

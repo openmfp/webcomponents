@@ -2,6 +2,8 @@
 
 An Angular dashboard layout component that combines the editable sections with draggable loose cards. Cards can render either registered Angular components or pre-registered web components through the same `component` field.
 
+> **Upgrading from 2.x?** In 3.0.0 the dashboard takes one card catalog and the user's saved layout instead of two card lists. See [Migrating to 3.0.0](./migration-3.0.md).
+
 ## Tags
 
 | Usage             | Tag                  |
@@ -22,22 +24,26 @@ The dashboard is shipped as a **dedicated standalone bundle** `mfp-wc-dashboard.
 
 <script type="module">
   const el = document.getElementById('dashboard');
-  el.config = {};
-  el.i18n = { ...EN_DEFAULTS, title: 'Platform Overview' };
-  el.sections = [{ id: 'runtime', title: 'Runtime', w: 12 }];
-  el.cards = [
+  el.config = { title: 'Platform Overview', editable: true };
+  el.cardCatalog = [
     {
       id: 'pods-card',
+      label: 'Pods',
       component: 'mfp-wc-declarative-table-card',
       w: 12,
       h: 5,
       componentInputs: { header: 'Pods' },
+      shownByDefault: true,
+      addable: true,
     },
   ];
+  el.addEventListener('saved', (event) => {
+    localStorage.setItem('dashboard-layout', JSON.stringify(event.detail));
+  });
 </script>
 ```
 
-All inputs (`config`, `sections`, `cards`, `availableCards`) and the `saved` event work the same as the Angular component.
+All inputs (`config`, `sections`, `cardCatalog`, `savedLayout` and the others) and the `saved` event work the same as on the Angular component. To show the user's stored layout, set `el.savedLayout` — see [Card catalog and saved layout](#card-catalog-and-saved-layout).
 
 ### TypeScript support
 
@@ -47,15 +53,17 @@ TypeScript declarations ship with the package and are imported from the `@openmf
 import type {
   CardConfig,
   DashboardConfig,
-  SectionConfig,
+  DashboardLayout,
 } from '@openmfp/webcomponents/dashboard';
 
 const el = document.querySelector('mfp-wc-dashboard')!; // typed via HTMLElementTagNameMap
 const config: DashboardConfig = { editable: true };
+const cardCatalog: CardConfig[] = [];
 el.config = config;
+el.cardCatalog = cardCatalog;
 
 el.addEventListener('saved', (e) => {
-  const { sections, cards } = e.detail; // typed as SectionConfig[] / CardConfig[]
+  const layout: DashboardLayout = e.detail;
 });
 ```
 
@@ -153,6 +161,9 @@ import {
   CardConfig,
   Dashboard,
   DashboardConfig,
+  DashboardLayout,
+  DashboardTranslations,
+  EN_DEFAULTS,
   SectionConfig,
   ServiceStatusCard,
   VisitedServiceCard,
@@ -167,14 +178,14 @@ Dashboard.registerAngularComponents([VisitedServiceCard, ServiceStatusCard]);
       [config]="config"
       [i18n]="i18n"
       [sections]="sections"
-      [cards]="cards"
-      [availableCards]="availableCards"
+      [cardCatalog]="cardCatalog"
       (saved)="onSaved($event)"
     />
   `,
 })
 export class DashboardPage {
   config: DashboardConfig = {
+    editable: true,
     backgroundImageUrl: '/assets/dashboard-bg.png',
   };
   i18n: DashboardTranslations = {
@@ -188,7 +199,7 @@ export class DashboardPage {
     { id: 'runtime', title: 'Runtime', w: 12 },
   ];
 
-  cards: CardConfig[] = [
+  cardCatalog: CardConfig[] = [
     {
       id: 'recent-service-card',
       sectionId: 'favorites',
@@ -203,9 +214,12 @@ export class DashboardPage {
         serviceIcon: 'database',
         path: '/hana/orders-db',
       },
+      shownByDefault: true,
+      addable: false,
     },
     {
       id: 'pods-card',
+      label: 'Pods',
       component: 'mfp-wc-declarative-table-card',
       type: 'wc',
       w: 12,
@@ -215,22 +229,55 @@ export class DashboardPage {
       componentInputs: {
         header: 'Pods',
       },
+      shownByDefault: true,
+      addable: true,
     },
-  ];
-
-  availableCards: CardConfig[] = [
     {
-      id: 'service-status-template',
+      id: 'service-status-card',
       component: 'mfp-service-status-card',
       type: 'angular',
       label: 'Service Status',
       w: 4,
       h: 2,
+      shownByDefault: false,
+      addable: true,
     },
   ];
 
-  onSaved(event: { sections: SectionConfig[]; cards: CardConfig[] }) {
-    console.log(event.cards);
+  onSaved(layout: DashboardLayout) {
+    localStorage.setItem('dashboard-layout', JSON.stringify(layout));
+  }
+}
+```
+
+The dashboard shows the cards with `shownByDefault: true`, and the Edit Cards dialog offers the cards with `addable: true`. `saved` emits the user's layout — card ids and positions, no content — so the host stores it as it is.
+
+Pass the stored layout back as `savedLayout`. `null` shows the default cards:
+
+```ts
+@Component({
+  imports: [Dashboard],
+  template: `
+    <mfp-dashboard
+      [config]="config"
+      [sections]="sections"
+      [cardCatalog]="cardCatalog"
+      [savedLayout]="savedLayout"
+      (saved)="onSaved($event)"
+    />
+  `,
+})
+export class StoredDashboardPage {
+  config: DashboardConfig = { editable: true };
+  sections: SectionConfig[] = [];
+  cardCatalog: CardConfig[] = [];
+  savedLayout: DashboardLayout | null = JSON.parse(
+    localStorage.getItem('dashboard-layout') ?? 'null',
+  );
+
+  onSaved(layout: DashboardLayout) {
+    this.savedLayout = layout;
+    localStorage.setItem('dashboard-layout', JSON.stringify(layout));
   }
 }
 ```
@@ -264,6 +311,8 @@ const card: CardConfig = {
     // Class property name works.
     title: 'Runtime',
   },
+  shownByDefault: true,
+  addable: true,
 };
 
 const sameCardUsingAlias: CardConfig = {
@@ -274,6 +323,8 @@ const sameCardUsingAlias: CardConfig = {
     // Public alias works too.
     cardTitle: 'Runtime',
   },
+  shownByDefault: true,
+  addable: true,
 };
 ```
 
@@ -282,13 +333,15 @@ const sameCardUsingAlias: CardConfig = {
 Custom elements are still supported. They must be registered in the browser before the dashboard renders them.
 
 ```ts
-const cards: CardConfig[] = [
+const cardCatalog: CardConfig[] = [
   {
     id: 'pods-card',
     component: 'mfp-wc-declarative-table-card',
     componentInputs: {
       header: 'Pods',
     },
+    shownByDefault: true,
+    addable: true,
   },
 ];
 ```
@@ -320,6 +373,8 @@ const card: CardConfig = {
     },
   },
   componentInputs: {},
+  shownByDefault: true,
+  addable: true,
 };
 ```
 
@@ -342,7 +397,7 @@ The header is the [`CardTemplate`](./card-template.md) component, which Angular 
 
 ### Search and actions
 
-`CardConfig` stays plain JSON — the dashboard emits it in `saved` and compares cards with `JSON.stringify` — so it only _declares_ search and actions. The card implements them with two optional methods, the same for every card type:
+The card config only _declares_ search and actions. The card implements them with two optional methods, the same for every card type:
 
 ```ts
 interface DashboardCardContent {
@@ -430,17 +485,6 @@ The card frame — background, border, corner radius and shadow — is drawn by 
 - **The content fills the rest of the card and scrolls** when it overflows. A `sap-ui` card's root view can set `height="100%"` to fill the card instead.
 - **Cards without `component`** (the dashboard's fallback card) are drawn with the same frame, without a header.
 
-### Saving and loading — merge with `availableCards`
-
-`saved` emits the full `CardConfig` of every card, and hosts typically store it and pass it back as `cards`. So that stored cards never hold stale texts, the dashboard merges **loose cards** (cards without `sectionId`) with the catalogue by `id` every time it renders:
-
-- `x`, `y`, `w`, `h`, `size` and `sectionId` come from the card in `cards`. A value the card omits falls back to the catalogue entry.
-- Everything else — `label`, `type`, `component`, `componentInputs`, `componentTemplate`, `minW`/`maxW`/`minH`/`maxH` — comes from the `availableCards` entry with the same `id`.
-- **A loose card whose `id` is not in `availableCards` is not rendered**, and it is left out of the next `saved` payload. With an empty `availableCards`, no loose card is rendered: list every loose card in the catalogue.
-- **Cards in sections are rendered exactly as passed in `cards`.** They are neither merged nor dropped.
-
-Hosts can keep storing what `saved` emits: labels, texts and actions of loose cards always come from the current catalogue in the current language, and actions removed from a card disappear.
-
 ### Migrating from `MfpCardTemplate`
 
 The OpenUI5 control `mfp.ui5.card.MfpCardTemplate` (`ui5/mfp-card/` in the package) has been removed. Move cards that used it to `componentTemplate`:
@@ -468,40 +512,128 @@ The OpenUI5 control `mfp.ui5.card.MfpCardTemplate` (`ui5/mfp-card/` in the packa
 
 ---
 
+## Card catalog and saved layout
+
+The dashboard keeps what the app offers apart from what the user chose:
+
+| Input         | Owned by | Holds                                                                                                                                                                                                                  |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cardCatalog` | The app  | Every card the app offers: content (`component`, `type`, `componentInputs`, `label`, `componentTemplate`), `sectionId`, the default placement (`x`, `y`, `w`, `h`, `size`), the resize bounds and the two flags below. |
+| `sections`    | The app  | The sections and their titles.                                                                                                                                                                                         |
+| `savedLayout` | The user | A `DashboardLayout`: which cards are on the dashboard and where, and which cards and sections the user removed. The dashboard emits it in `saved`; the host stores it and passes it back.                              |
+
+Two required flags on every catalog entry say what the user may do with the card:
+
+| `shownByDefault` | `addable` | The card                                                                                                                                                                               |
+| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true`           | `true`    | Is shown until the user removes it, and can be added back in Edit Cards.                                                                                                               |
+| `true`           | `false`   | Is always shown, for example a section card the app supplies. It has no remove button and is not listed in Edit Cards. A section card goes away only with its section.                 |
+| `false`          | `true`    | Is offered in Edit Cards.                                                                                                                                                              |
+| `false`          | `false`   | Is shown only to users whose saved layout already places it, and no one can add it. The dashboard warns about such an entry in dev mode. To retire a card, delete it from the catalog. |
+
+The dashboard builds what it renders from these rules:
+
+1. **Without `savedLayout`, every `shownByDefault` card is shown** at the placement of its catalog entry.
+2. **With `savedLayout`, the placed cards are shown, plus every `shownByDefault` card that is neither placed nor in `removed`.** A card you add to the catalog later therefore reaches users who saved before:
+
+   ```ts
+   const savedLayout: DashboardLayout = {
+     version: 1,
+     cards: [{ id: 'pods-card', x: 0, y: 0, w: 12, h: 5 }],
+     removed: [],
+     removedSections: [],
+   };
+   // cardCatalog now also has { id: 'alerts-card', shownByDefault: true, … }:
+   // the dashboard shows pods-card, then alerts-card at its catalog placement.
+   ```
+
+3. **A removed default card stays removed.** Removing a card with `shownByDefault: true` adds its `id` to `removed`, so rule 2 doesn't bring it back. Adding it again in Edit Cards takes it out of `removed`.
+
+   ```ts
+   const savedLayout: DashboardLayout = {
+     version: 1,
+     cards: [],
+     removed: ['alerts-card'],
+     removedSections: [],
+   };
+   // alerts-card is not shown, although it has shownByDefault: true.
+   ```
+
+4. **Content always comes from the catalog.** A placement holds only `id` and, for loose cards, `x`, `y`, `w`, `h` and `size`; a placement value the layout omits falls back to the catalog entry. Section placements hold only `id`, so section cards are rendered exactly as their catalog entry. Labels, inputs and actions therefore always follow the current catalog in the current language.
+5. **A placement whose `id` is not in the catalog is not rendered**, and the next save leaves it out. When the catalog has two entries with the same `id`, the first one is used and the dashboard warns in dev mode.
+
+   ```ts
+   const savedLayout: DashboardLayout = {
+     version: 1,
+     cards: [{ id: 'retired-card' }, { id: 'pods-card' }],
+     removed: [],
+     removedSections: [],
+   };
+   // retired-card is no longer in cardCatalog: only pods-card is shown,
+   // and the next saved layout has only pods-card.
+   ```
+
+6. **A removed section is hidden with its cards.** Removing a section adds its `id` to `removedSections` and takes its cards off the dashboard. Cards whose `sectionId` is not in `sections` are not rendered either, and Edit Cards doesn't list cards of hidden sections.
+
+   ```ts
+   const savedLayout: DashboardLayout = {
+     version: 1,
+     cards: [],
+     removed: [],
+     removedSections: ['favorites'],
+   };
+   // The favorites section and every card with sectionId: 'favorites' are hidden.
+   ```
+
+7. **Edit mode compares only the layout.** Reassigning `cardCatalog`, `sections` or `i18n` never counts as an unsaved change and keeps the user's edits, so the host can switch the language while the user is in edit mode:
+
+   ```js
+   el.cardCatalog = buildCardCatalog('de');
+   el.sections = buildSections('de');
+   el.i18n = germanStrings;
+   // Labels and titles change; dragged cards stay where the user put them.
+   ```
+
+The Edit Cards dialog lists the `addable` cards, and only `addable` cards have a remove button.
+
+Store what `saved` emits as it is: it holds ids and numbers only, so `JSON.stringify` keeps it without loss. Layouts stored from a 2.x `saved` event are converted with [`toDashboardLayout`](./migration-3.0.md#5-convert-stored-2x-payloads).
+
+---
+
 ## API
 
 ### Inputs
 
-| Input               | Type                                         | Required | Default       | Description                                                                                                                                                                                                                                                |
-| ------------------- | -------------------------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config`            | `DashboardConfig`                            | yes      | —             | Optional title/description (overridden by `i18n` when not present), background image (falls back to the `--mfp-dashboard-background` CSS variable), and layout/edit flags                                                                                  |
-| `sections`          | `SectionConfig[]`                            | no       | `[]`          | Named dashboard sections rendered above the loose-card grid                                                                                                                                                                                                |
-| `cards`             | `CardConfig[]`                               | no       | `[]`          | All cards shown in sections or in the grid                                                                                                                                                                                                                 |
-| `availableCards`    | `CardConfig[]`                               | no       | `[]`          | Card catalogue: the cards that can be added in edit mode. Loose cards in `cards` are merged with the entry of the same `id`, and loose cards without an entry are not rendered — see [Saving and loading](#saving-and-loading--merge-with-availablecards). |
-| `customActions`     | `ButtonSettings[]`                           | no       | `[]`          | Extra action buttons rendered in the toolbar alongside the built-in ones. Clicking one emits `actionButtonClick`.                                                                                                                                          |
-| `i18n`              | `DashboardTranslations \| null \| undefined` | no       | `EN_DEFAULTS` | Full set of dashboard chrome + title/description strings. When `null`, `undefined`, or `{}`, the built-in English defaults are used; when provided, it must be the complete `DashboardTranslations`. See [Localization](#localization).                    |
-| `loading`           | `boolean`                                    | no       | `false`       | Busy flag for the dashboard body. While `true` the whole page is covered by a busy indicator and the empty state is suppressed. See [Initial loading](#initial-loading).                                                                                   |
-| `loadingDelay`      | `number`                                     | no       | `1000`        | Milliseconds to wait after `loading` turns `true` before the spinner paints. A load that finishes inside the window never shows one. See [Initial loading](#initial-loading).                                                                              |
-| `beforeCardRequest` | `BeforeCardRequest`                          | no       | —             | Hook called with a `Request` and the card's ID before the card sends it.                                                                                                                                                                                   |
-| `afterCardRequest`  | `AfterCardRequest`                           | no       | —             | Hook called with the parsed JSON response and card ID before rows are selected.                                                                                                                                                                            |
+| Input               | Type                                         | Required | Default       | Description                                                                                                                                                                                                                             |
+| ------------------- | -------------------------------------------- | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config`            | `DashboardConfig`                            | yes      | —             | Optional title/description (overridden by `i18n` when not present), background image (falls back to the `--mfp-dashboard-background` CSS variable), and layout/edit flags                                                               |
+| `sections`          | `SectionConfig[]`                            | no       | `[]`          | Named dashboard sections rendered above the loose-card grid. Input only: the dashboard never writes it back.                                                                                                                            |
+| `cardCatalog`       | `CardConfig[]`                               | no       | `[]`          | Every card the app offers, in sections and in the grid. Content always comes from here — see [Card catalog and saved layout](#card-catalog-and-saved-layout).                                                                           |
+| `savedLayout`       | `DashboardLayout \| null`                    | no       | `null`        | The user's layout, as emitted by `saved`. `null` shows every card with `shownByDefault: true`.                                                                                                                                          |
+| `customActions`     | `ButtonSettings[]`                           | no       | `[]`          | Extra action buttons rendered in the toolbar alongside the built-in ones. Clicking one emits `actionButtonClick`.                                                                                                                       |
+| `i18n`              | `DashboardTranslations \| null \| undefined` | no       | `EN_DEFAULTS` | Full set of dashboard chrome + title/description strings. When `null`, `undefined`, or `{}`, the built-in English defaults are used; when provided, it must be the complete `DashboardTranslations`. See [Localization](#localization). |
+| `loading`           | `boolean`                                    | no       | `false`       | Busy flag for the dashboard body. While `true` the whole page is covered by a busy indicator, the empty state is suppressed, and Edit and Save do nothing. See [Initial loading](#initial-loading).                                     |
+| `loadingDelay`      | `number`                                     | no       | `1000`        | Milliseconds to wait after `loading` turns `true` before the spinner paints. A load that finishes inside the window never shows one. See [Initial loading](#initial-loading).                                                           |
+| `beforeCardRequest` | `BeforeCardRequest`                          | no       | —             | Hook called with a `Request` and the card's ID before the card sends it.                                                                                                                                                                |
+| `afterCardRequest`  | `AfterCardRequest`                           | no       | —             | Hook called with the parsed JSON response and card ID before rows are selected.                                                                                                                                                         |
 
 Assign `beforeCardRequest` and `afterCardRequest` as function properties on `<mfp-wc-dashboard>`. The dashboard mounts custom-element cards after registration, so each card module must register its tag independently of the card's presence in the DOM. For each exposed `beforeRequest` or `afterRequest` input, the dashboard uses the card's callable hook from `componentInputs` if supplied. Otherwise it forwards the latest corresponding dashboard hook without remounting the card. See the [request hook example](./mfp-cards.md#request-and-response-hooks-for-datafetchtable-and-datafetchlist).
 
 ### Outputs
 
-| Output                 | Payload                                              | Description                                                                                                                                                                                                                                           |
-| ---------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `saved`                | `{ sections: SectionConfig[]; cards: CardConfig[] }` | Emits when the user saves edits                                                                                                                                                                                                                       |
-| `actionButtonClick`    | `{ event: MouseEvent; action: ButtonSettings }`      | Emits when a custom action button from the `customActions` input is clicked                                                                                                                                                                           |
-| `unsavedChangesChange` | `boolean`                                            | Emits whenever the unsaved-changes state flips — `true` when the user first makes an unsaved edit, `false` after save/discard. Use this to drive your own navigation guard (see [Showing your own dialog instead](#showing-your-own-dialog-instead)). |
-| `cardAction`           | `{ cardId: string; key: string }`                    | Emits when the user chooses an action from the header of a card with `componentTemplate` — see [Search and actions](#search-and-actions).                                                                                                             |
+| Output                 | Payload                                         | Description                                                                                                                                                                                                                                           |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saved`                | `DashboardLayout`                               | Emits the user's layout when the user saves edits. Store it as it is and pass it back as `savedLayout`.                                                                                                                                               |
+| `actionButtonClick`    | `{ event: MouseEvent; action: ButtonSettings }` | Emits when a custom action button from the `customActions` input is clicked                                                                                                                                                                           |
+| `unsavedChangesChange` | `boolean`                                       | Emits whenever the unsaved-changes state flips — `true` when the user first makes an unsaved edit, `false` after save/discard. Use this to drive your own navigation guard (see [Showing your own dialog instead](#showing-your-own-dialog-instead)). |
+| `cardAction`           | `{ cardId: string; key: string }`               | Emits when the user chooses an action from the header of a card with `componentTemplate` — see [Search and actions](#search-and-actions).                                                                                                             |
 
 ### Public methods
 
 | Method                                         | Returns   | Description                                                                                                             |
 | ---------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `requestNavigation(proceed: () => void)`       | `boolean` | Framework-agnostic navigation guard — see [Unsaved-changes guard](#unsaved-changes-guard).                              |
-| `saveEdit()`                                   | `void`    | Persists changes (fires the `saved` event) and exits edit mode.                                                         |
+| `saveEdit()`                                   | `void`    | Persists changes (fires the `saved` event) and exits edit mode. Does nothing while `loading` is `true`.                 |
 | `cancelEdit()`                                 | `void`    | Requests to leave edit mode. Opens `DiscardChangesDialog` if there are unsaved changes; otherwise discards immediately. |
 | `confirmDiscard()`                             | `void`    | Confirms the discard, closes `DiscardChangesDialog`, and reverts to the snapshot taken on entering edit mode.           |
 | `onUnsavedNavSave()`                           | `void`    | Save handler for a custom in-app-navigation dialog — closes the popup, saves, then resumes the queued navigation.       |
@@ -519,7 +651,7 @@ Assign `beforeCardRequest` and `afterCardRequest` as function properties on `<mf
 | `unsavedNavDialogOpen()` | `signal<boolean>` | `true` while the unsaved-changes navigation popup is shown. Driven by `requestNavigation()`; consumers normally don't read it directly. |
 | `discardDialogOpen()`    | `signal<boolean>` | `true` while the discard-confirmation popup (Cancel button on the edit-bar) is shown.                                                   |
 
-> **Note:** The dashboard also tracks a `hasUnsavedChanges` computed internally (`true` while the user is in edit mode AND has changed sections, cards, or grid positions; resets after save / discard), but it is `protected` and **not** readable from a consumer's dashboard reference. To react to that state from your own code, listen to the [`unsavedChangesChange`](#outputs) output instead.
+> **Note:** The dashboard also tracks a `hasUnsavedChanges` computed internally (`true` while the user is in edit mode and has changed the layout — added, removed, moved or resized cards, or removed sections; resets after save / discard). It compares the layout only, so reassigning `cardCatalog`, `sections` or `i18n` never makes it `true`, but it is `protected` and **not** readable from a consumer's dashboard reference. To react to that state from your own code, listen to the [`unsavedChangesChange`](#outputs) output instead.
 
 ---
 
@@ -563,6 +695,16 @@ germanStrings: DashboardTranslations = {
 ```
 
 Switch language by binding a new object to `i18n` — the change is forwarded to every nested dashboard component (sections, cards, all three dialogs) via a shared `DashboardI18nService`, so every label re-renders in place.
+
+### Switching the language of cards and sections
+
+Card labels, `componentInputs`, `componentTemplate` texts and section titles come from `cardCatalog` and `sections`. To switch their language, reassign both, built in the new language, together with `i18n`. The user's layout holds no texts, so it stays as it is, and edits in progress survive the switch — see [rule 7](#card-catalog-and-saved-layout).
+
+```js
+el.cardCatalog = buildCardCatalog('de');
+el.sections = buildSections('de');
+el.i18n = germanStrings;
+```
 
 ### Web-component usage
 
@@ -612,22 +754,29 @@ The dashboard does **not** translate the remaining consumer-supplied strings —
 - `config.buttonsSettings` `icon` / `design` (the built-in button **texts** come from `i18n.editHomeButton` and `i18n.editCardsButton`)
 - Card `label`s shown in the Edit Cards dialog list
 
-Translate these in your application before passing them to the dashboard — typically alongside the same language switch that swaps the `i18n` input.
+Translate these in your application before passing them to the dashboard — typically alongside the same language switch that swaps the `i18n` input, by reassigning `cardCatalog`.
 
 ---
 
 ## Initial loading
 
-A dashboard whose cards are still being fetched has nothing useful to show: the grid is empty, so without a busy state it renders the "your home is empty" message and then rearranges itself the moment the data lands. The `loading` input covers that window.
+A dashboard whose card catalog is still being fetched has nothing useful to show: the grid is empty, so without a busy state it renders the "your home is empty" message and then rearranges itself the moment the data lands. The `loading` input covers that window.
 
 ```html
-<mfp-dashboard [cards]="cards()" [loading]="cardsPending()" />
+<mfp-dashboard
+  [cardCatalog]="cardCatalog()"
+  [savedLayout]="savedLayout()"
+  [loading]="catalogPending()"
+/>
 ```
+
+**Set `loading` until `cardCatalog` has arrived.** A placement whose `id` is not in the catalog is dropped on the next save, so a save before the catalog arrives would drop every card from the user's layout.
 
 While `loading` is `true`:
 
 - the **entire dashboard body** — topbar, sections and the card grid — is wrapped in a `ui5-busy-indicator`, so the page shows one spinner rather than a spinner per card, and the chrome behind it is inert;
-- the [empty state](#empty-state) is **suppressed**, because a home that has not finished loading must not claim to be empty. It reappears the moment `loading` clears, if no card from `availableCards` is selected.
+- the [empty state](#empty-state) is **suppressed**, because a home that has not finished loading must not claim to be empty. It reappears the moment `loading` clears, if no `addable` card is on the dashboard;
+- **Edit and Save do nothing**: the Edit View and Edit Home buttons, `saveEdit()` and the Save button of the unsaved-changes dialog are ignored.
 
 `loading` is entirely consumer-driven — the dashboard never sets it. Bind it to whatever represents your fetch (`resource().isLoading()`, an RxJS flag, `el.loading = true` from plain JS) and clear it when the data arrives _or_ when it fails; a rejected request that leaves `loading` stuck at `true` leaves a spinner up forever.
 
@@ -660,8 +809,8 @@ Both inputs accept the attribute forms a non-Angular consumer would reach for, a
 ```js
 const el = document.querySelector('mfp-wc-dashboard');
 el.loading = true;
-fetchCards()
-  .then((cards) => (el.cards = cards))
+fetchCardCatalog()
+  .then((cardCatalog) => (el.cardCatalog = cardCatalog))
   .finally(() => (el.loading = false));
 ```
 
@@ -673,13 +822,13 @@ The busy indicator blocks pointer and keyboard interaction with the content it c
 
 ## Empty state
 
-When no card from **`availableCards`** is selected, the editable dashboard renders an empty state: an illustration, `i18n.emptyStateTitle`, `i18n.emptyStateDescription`, and an **Edit Home** button. Selection is matched by `id` against the current `cards`.
+When no card with **`addable: true`** is on the dashboard, the editable dashboard renders an empty state: an illustration, `i18n.emptyStateTitle`, `i18n.emptyStateDescription`, and an **Edit Home** button.
 
-**Selected catalogue cards count inside sections too.** A card whose `id` is in `availableCards` hides the empty state regardless of its `sectionId`. App-provided section cards outside `availableCards` do not count, so they can remain visible above the empty state.
+**`addable` cards count inside sections too.** An `addable` card hides the empty state regardless of its `sectionId`. Cards with `addable: false`, such as app-provided section cards, do not count, so they can remain visible above the empty state.
 
 The button is shown only when `config.editable` is `true` and the dashboard is **not** already in edit mode — in edit mode the toolbar's Edit Cards button already covers the same action. Pressing it enters edit mode **and** opens the [EditCardsDialog](#editcardsdialog) in one step, so a user starting from an empty home lands directly on the card picker instead of an empty grid.
 
-The empty state stays visible in edit mode until a catalogue card is selected. It disappears when the first selected card is added, including to a section, and returns when the last selected catalogue card is removed.
+The empty state stays visible in edit mode until an `addable` card is added. It disappears when the first one is added, including to a section, and returns when the last one is removed.
 
 The message is centered in the available area below the header and sections. Give the dashboard host a height (for example, `height: 100%` inside a container with a defined height) to center it within a full-height page.
 
@@ -709,17 +858,17 @@ Set it to `none` to render the empty state without any artwork.
 
 ## EditCardsDialog
 
-The `EditCardsDialog` component (`mfp-edit-cards-dialog`) is rendered inside the dashboard when edit mode is active and the user clicks the **Edit Cards** toolbar button. It shows all `availableCards` as a list of toggle switches — cards already on the dashboard start toggled on.
+The `EditCardsDialog` component (`mfp-edit-cards-dialog`) is rendered inside the dashboard when edit mode is active and the user clicks the **Edit Cards** toolbar button. It lists the catalog cards with `addable: true` as toggle switches — cards already on the dashboard start toggled on. Cards of removed sections are not listed.
 
 The cards not yet on the dashboard are listed first, followed by the cards already on it. Both groups are sorted by label (the component name when a card has no label), collated in the current UI5 language. The grouping follows `addedCardsIds`, so toggling a switch does not move its row while the dialog is open.
 
 ### Inputs
 
-| Input            | Type           | Default     | Description                                |
-| ---------------- | -------------- | ----------- | ------------------------------------------ |
-| `availableCards` | `CardConfig[]` | `[]`        | Full list of cards the user may add/remove |
-| `addedCardsIds`  | `Set<string>`  | `new Set()` | IDs of cards currently on the dashboard    |
-| `open`           | `boolean`      | `false`     | Controls dialog visibility                 |
+| Input           | Type           | Default     | Description                                                |
+| --------------- | -------------- | ----------- | ---------------------------------------------------------- |
+| `cardCatalog`   | `CardConfig[]` | `[]`        | Catalog cards. The dialog lists those with `addable: true` |
+| `addedCardsIds` | `Set<string>`  | `new Set()` | IDs of cards currently on the dashboard                    |
+| `open`          | `boolean`      | `false`     | Controls dialog visibility                                 |
 
 ### Outputs
 
@@ -732,7 +881,7 @@ The cards not yet on the dashboard are listed first, followed by the cards alrea
 
 ## Unsaved-changes guard
 
-When the user enters edit mode and starts changing the layout — toggling cards, dragging tiles, resizing, removing sections — the dashboard surfaces three independent confirmation paths so unsaved work is never lost silently:
+When the user enters edit mode and starts changing the layout — toggling cards, dragging tiles, resizing, removing sections — the dashboard surfaces three independent confirmation paths so unsaved work is never lost silently. Only layout changes count: reassigning `cardCatalog`, `sections` or `i18n`, for example on a language switch, never opens a dialog.
 
 1. **Edit-bar Cancel** — clicking the Cancel button on the in-page edit toolbar with unsaved changes opens the [`DiscardChangesDialog`](#discardchangesdialog) (two buttons: Discard / Cancel).
 2. **Closing the tab / typing a new URL** — a `beforeunload` listener triggers the browser's native generic confirmation prompt. Browsers do **not** allow custom HTML or button labels here; it's a security boundary, not a design choice.
@@ -1043,9 +1192,9 @@ The page sizes, their width ranges and column counts are those of the SAPUI5 [`s
 | `xl`      | 4      | 8      | 12      | 12     | 12      | 12       | 12        |
 | `xxl`     | 4      | 8      | 12      | 12     | 16      | 20       | 20        |
 
-When the page size changes, every loose card takes the span of its size on the new page and the z-flow order is re-packed, so a card keeps its size across page sizes. A loose card without a `size` gets `zFlow.defaultCardSize` — both when the dashboard renders it and when it is added through the Edit Cards dialog, where the default is written into its config. `w`, `minW` and `maxW` are ignored for loose cards in z-flow.
+When the page size changes, every loose card takes the span of its size on the new page and the z-flow order is re-packed, so a card keeps its size across page sizes. A loose card whose placement and catalog entry set no `size` gets `zFlow.defaultCardSize`, also when it is added through the Edit Cards dialog. `w`, `minW` and `maxW` are ignored for loose cards in z-flow.
 
-**Snapped resize.** Resizing a card in edit mode — with the resize handle or with `Shift + ArrowRight` / `Shift + ArrowLeft` — snaps only to the distinct spans of the five card sizes on the current page. On page L, for example, the steps are 4, 8, 10 and 12 columns, because `xl` and `xxl` both span 12. The card cannot grow past the right edge of the grid, and on page S, where every size spans all 4 columns, it cannot be resized at all. After a resize, the card's `size` in the `cards` model is set to the size it snapped to, and `saveEdit()` reports `size` for every loose card in the `saved` payload. When several sizes share the span, the card keeps its current size if that is one of them; otherwise it takes the smallest of them. Section cards are not affected by `size`.
+**Snapped resize.** Resizing a card in edit mode — with the resize handle or with `Shift + ArrowRight` / `Shift + ArrowLeft` — snaps only to the distinct spans of the five card sizes on the current page. On page L, for example, the steps are 4, 8, 10 and 12 columns, because `xl` and `xxl` both span 12. The card cannot grow past the right edge of the grid, and on page S, where every size spans all 4 columns, it cannot be resized at all. After a resize, the card's placement takes the size it snapped to, and `saveEdit()` reports `size` for every loose card in the `saved` layout. When several sizes share the span, the card keeps its current size if that is one of them; otherwise it takes the smallest of them. Section cards are not affected by `size`.
 
 **Card gap.** Loose cards in z-flow sit `1rem` apart, horizontally and vertically, like the cards of the ResponsiveColumnLayout grid: every loose card is inset by `0.5rem` on each side, and the grid is shifted so that the outer edges of the cards stay aligned with the dashboard header and the section cards. Setting [`--mfp_cardContainerPadding`](#css-variable-contract) replaces the inline inset, and with it the horizontal gap, for every card, z-flow included.
 
@@ -1172,6 +1321,8 @@ interface SectionConfig {
 }
 ```
 
+When the user removes a section, its `id` is stored in `removedSections` of the [saved layout](#dashboardlayout-and-cardplacement), and the section stays hidden for that user. A section with `editable: false` has no remove button, and its cards have none either.
+
 #### `cardsHeight` — one height for every card in the section
 
 By default each card in a section sizes itself from its own `h` or, when it declares none, from its content, so a section holding cards from different sources ends up with a ragged set of heights. Setting `cardsHeight` on the section gives one row span to every card that does not set its own height:
@@ -1188,13 +1339,16 @@ const sections: SectionConfig[] = [
   { id: 'ras', title: 'Recently accessed services', w: 12, cardsHeight: 30 },
 ];
 
-const cards: CardConfig[] = [
+const flags = { shownByDefault: true, addable: false };
+
+const cardCatalog: CardConfig[] = [
   {
     id: 'a',
     sectionId: 'ras',
     w: 3,
     h: 10,
     component: 'mfp-wc-visited-service-card',
+    ...flags,
   }, // rendered 100 px tall — its own h
   {
     id: 'b',
@@ -1202,14 +1356,21 @@ const cards: CardConfig[] = [
     w: 3,
     h: 'auto',
     component: 'mfp-wc-visited-service-card',
+    ...flags,
   }, // as tall as its content
-  { id: 'c', sectionId: 'ras', w: 3, component: 'mfp-wc-visited-service-card' }, // rendered 300 px tall — the section's cardsHeight
+  {
+    id: 'c',
+    sectionId: 'ras',
+    w: 3,
+    component: 'mfp-wc-visited-service-card',
+    ...flags,
+  }, // rendered 300 px tall — the section's cardsHeight
 ];
 ```
 
 Only the height is affected — each card's `w`, `x` and `y` are still its own, so a card that pins a row start with `y` keeps that start and only its span changes.
 
-`cardsHeight` is **presentational**: a card that takes it still comes back without an `h` in the `saved` event payload, so dropping `cardsHeight` returns the section to per-card heights at any time.
+`cardsHeight` is **presentational**: the `saved` layout stores only the `id` of section cards, so dropping `cardsHeight` returns the section to per-card heights at any time.
 
 > **Changed behaviour:** before `h: 'auto'` was added, `cardsHeight` also overrode a numeric `h`. A section that mixes `cardsHeight` with per-card `h` values now renders those cards at their own height.
 
@@ -1220,13 +1381,15 @@ Cards with a fixed height are told the pixel height of the tile they land in, so
 A card in a section with `h: 'auto'` measures its own content and keeps its row span in sync with it, so it follows data arriving, filtering, and different content on each load. The section grows and shrinks with it. Use it for cards whose height is not known in advance, such as "Recently accessed services":
 
 ```ts
-const cards: CardConfig[] = [
+const cardCatalog: CardConfig[] = [
   {
     id: 'ras',
     sectionId: 'services',
     w: 12,
     h: 'auto',
     component: 'mfp-wc-visited-service-card',
+    shownByDefault: true,
+    addable: false,
   },
 ];
 ```
@@ -1238,7 +1401,7 @@ const cards: CardConfig[] = [
 - Cards side by side in the same row each take their own height, so a row can be uneven.
 - In a section without `cardsHeight`, a card that omits `h` behaves the same as `h: 'auto'`. Set `'auto'` explicitly to keep a card at its content height in a section with `cardsHeight`.
 - `h: 'auto'` applies to section cards only. A loose card treats it as if `h` were omitted.
-- The value is kept as `'auto'` in the `saved` event payload.
+- The `saved` layout stores only the `id` of section cards, so the height always comes from the catalog entry.
 
 This is the section-level counterpart of [`zFlow.cardHeight`](#zflow--reflow-layout-mode), which does the same thing for **loose** cards. The two are independent: `zFlow.cardHeight` never reaches section cards, and `cardsHeight` never reaches the loose-card grid.
 
@@ -1262,11 +1425,13 @@ interface CardConfig {
   componentInputs?: Record<string, unknown>;
   label?: string; // also the title and accessible name with componentTemplate
   componentTemplate?: CardTemplateConfig; // see Card template
+  shownByDefault: boolean; // shown until the user removes it, see Card catalog and saved layout
+  addable: boolean; // listed in Edit Cards and removable
 }
 ```
 
 For sections, `w` controls the column span while height is determined by the section content.
-For cards, `w` and `h` control the rendered grid span. A section card without `h` takes the section's [`cardsHeight`](#cardsheight--one-height-for-every-card-in-the-section) when it sets one and otherwise sizes to its content, and a section card with [`h: 'auto'`](#h-auto--a-card-that-follows-its-content) sizes to its content. The dashboard does not enable GridStack's `sizeToContent` behaviour, so the configured `h` is retained until the user resizes the card in edit mode. When edit mode is saved, each card's `w` and `h` are persisted in the `saved` event payload. Position (`x`, `y`) is only persisted for **loose** cards (those without a `sectionId`) — section cards are laid out by their section and do not carry `x`/`y`. `minH`/`minW` and `maxH`/`maxW` set hard resize bounds enforced by the grid — the user cannot drag a card below the minimum or above the maximum size in edit mode.
+For cards, `w` and `h` control the rendered grid span. A section card without `h` takes the section's [`cardsHeight`](#cardsheight--one-height-for-every-card-in-the-section) when it sets one and otherwise sizes to its content, and a section card with [`h: 'auto'`](#h-auto--a-card-that-follows-its-content) sizes to its content. The dashboard does not enable GridStack's `sizeToContent` behaviour, so the configured `h` is retained until the user resizes the card in edit mode. In a catalog entry, `x`, `y`, `w`, `h` and `size` are the default placement. When edit mode is saved, the `saved` layout holds `x`, `y`, `w`, a numeric `h` and `size` of every **loose** card (those without a `sectionId`). Section cards are laid out by their section and are stored by `id` only. `minH`/`minW` and `maxH`/`maxW` set hard resize bounds enforced by the grid — the user cannot drag a card below the minimum or above the maximum size in edit mode.
 
 `component` and `type` work together to determine how the card is rendered:
 
@@ -1277,7 +1442,42 @@ For cards, `w` and `h` control the rendered grid span. A section card without `h
 | `'angular'` | Looks up the Angular registry; warns and renders nothing if not found  |
 | `'sap-ui'`  | Mounts via `window.sap.ui.require` + `ComponentContainer`              |
 
-Angular registry support intentionally accepts only single element selectors such as `mfp-visited-service-card`. Attribute selectors like `[my-card]`, class selectors like `.my-card`, and comma-separated selectors are rejected because dashboard card configs use `component` as a tag-like persisted key.
+Angular registry support intentionally accepts only single element selectors such as `mfp-visited-service-card`. Attribute selectors like `[my-card]`, class selectors like `.my-card`, and comma-separated selectors are rejected because dashboard card configs use `component` as a tag-like key.
+
+### `DashboardLayout` and `CardPlacement`
+
+`DashboardLayout` is what `saved` emits and what `savedLayout` takes. It holds ids and numbers only.
+
+```ts
+interface DashboardLayout {
+  version: 1;
+  cards: CardPlacement[]; // the cards on the dashboard, in order
+  removed: string[]; // ids of shownByDefault cards the user removed
+  removedSections: string[]; // ids of sections the user removed
+}
+
+interface CardPlacement {
+  id: string; // id of a cardCatalog entry
+  x?: number; // loose cards only
+  y?: number;
+  w?: number;
+  h?: number;
+  size?: 's' | 'm' | 'l' | 'xl' | 'xxl';
+}
+```
+
+A placement value that is omitted falls back to the catalog entry. Section placements hold only `id`. For how the dashboard combines the layout with the catalog, see [Card catalog and saved layout](#card-catalog-and-saved-layout).
+
+### `toDashboardLayout` — convert a stored 2.x payload
+
+```ts
+function toDashboardLayout(
+  saved: DashboardSavedPayload2x,
+  current: { cardCatalog: CardConfig[]; sections: SectionConfig[] },
+): DashboardLayout;
+```
+
+Turns a `{ sections, cards }` payload stored from a 2.x `saved` event into a `DashboardLayout`. Exported from `@openmfp/ngx` and `@openmfp/webcomponents/dashboard`. See [Migrating to 3.0.0](./migration-3.0.md#5-convert-stored-2x-payloads) for what it decides and a `localStorage` example.
 
 ## Usage with SAP UI5 components
 
@@ -1286,7 +1486,7 @@ Cards with `type: 'sap-ui'` are rendered using the SAP UI5 `ComponentContainer` 
 `component` must be the SAP UI5 component name passed as `name` to `ComponentContainer`. `componentInputs` are forwarded as `settings` to the container constructor.
 
 ```ts
-const cards: CardConfig[] = [
+const cardCatalog: CardConfig[] = [
   {
     id: 'sap-component-card',
     component: 'my.namespace.Component',
@@ -1296,6 +1496,8 @@ const cards: CardConfig[] = [
     componentInputs: {
       env: 'production',
     },
+    shownByDefault: true,
+    addable: true,
   },
 ];
 ```
@@ -1316,33 +1518,33 @@ All interactive elements carry `data-testid` attributes for reliable E2E targeti
 
 ### Main component
 
-| Element                             | `data-testid`                        | Notes                                                       |
-| ----------------------------------- | ------------------------------------ | ----------------------------------------------------------- |
-| Root container                      | `dashboard`                          |                                                             |
-| Busy indicator                      | `dashboard-busy`                     | Always present; active while `loading` is true              |
-| Title                               | `dashboard-title`                    | Present when `i18n.title` is non-empty                      |
-| Description                         | `dashboard-description`              | Present when `i18n.description` is non-empty                |
-| Edit-cards button                   | `dashboard-edit-cards-btn`           | Visible in edit mode                                        |
-| Compact menu toggle                 | `dashboard-toolbar-menu-btn`         | Compact toolbar mode only                                   |
-| Compact dropdown menu               | `dashboard-toolbar-menu`             |                                                             |
-| Edit-view menu item                 | `dashboard-action-edit-view`         | Inside compact menu when `config.editable` is true          |
-| Custom action (menu item or button) | `dashboard-action-{action}`          | `action` = `customAction.action`                            |
-| Edit-view button                    | `dashboard-edit-view-btn`            | Full toolbar                                                |
-| Empty state                         | `dashboard-empty-state`              | No catalogue card selected; editable and not loading        |
-| Empty-state illustration            | `dashboard-empty-state-illustration` |                                                             |
-| Empty-state title                   | `dashboard-empty-state-title`        |                                                             |
-| Empty-state description             | `dashboard-empty-state-description`  |                                                             |
-| Empty-state Edit Home button        | `dashboard-empty-state-edit-btn`     | Present when `config.editable` is true and not in edit mode |
-| Grid                                | `dashboard-grid`                     |                                                             |
-| Save button                         | `dashboard-save-btn`                 | Visible in edit mode                                        |
-| Cancel button                       | `dashboard-cancel-btn`               | Visible in edit mode                                        |
+| Element                             | `data-testid`                        | Notes                                                        |
+| ----------------------------------- | ------------------------------------ | ------------------------------------------------------------ |
+| Root container                      | `dashboard`                          |                                                              |
+| Busy indicator                      | `dashboard-busy`                     | Always present; active while `loading` is true               |
+| Title                               | `dashboard-title`                    | Present when `i18n.title` is non-empty                       |
+| Description                         | `dashboard-description`              | Present when `i18n.description` is non-empty                 |
+| Edit-cards button                   | `dashboard-edit-cards-btn`           | Visible in edit mode                                         |
+| Compact menu toggle                 | `dashboard-toolbar-menu-btn`         | Compact toolbar mode only                                    |
+| Compact dropdown menu               | `dashboard-toolbar-menu`             |                                                              |
+| Edit-view menu item                 | `dashboard-action-edit-view`         | Inside compact menu when `config.editable` is true           |
+| Custom action (menu item or button) | `dashboard-action-{action}`          | `action` = `customAction.action`                             |
+| Edit-view button                    | `dashboard-edit-view-btn`            | Full toolbar                                                 |
+| Empty state                         | `dashboard-empty-state`              | No `addable` card on the dashboard; editable and not loading |
+| Empty-state illustration            | `dashboard-empty-state-illustration` |                                                              |
+| Empty-state title                   | `dashboard-empty-state-title`        |                                                              |
+| Empty-state description             | `dashboard-empty-state-description`  |                                                              |
+| Empty-state Edit Home button        | `dashboard-empty-state-edit-btn`     | Present when `config.editable` is true and not in edit mode  |
+| Grid                                | `dashboard-grid`                     |                                                              |
+| Save button                         | `dashboard-save-btn`                 | Visible in edit mode                                         |
+| Cancel button                       | `dashboard-cancel-btn`               | Visible in edit mode                                         |
 
 ### DashboardCard
 
-| Element       | `data-testid`                | Notes                |
-| ------------- | ---------------------------- | -------------------- |
-| Card root     | `dashboard-card-{id}`        | `id` = `card.id`     |
-| Remove button | `dashboard-card-{id}-remove` | Visible in edit mode |
+| Element       | `data-testid`                | Notes                           |
+| ------------- | ---------------------------- | ------------------------------- |
+| Card root     | `dashboard-card-{id}`        | `id` = `card.id`                |
+| Remove button | `dashboard-card-{id}-remove` | Edit mode, `addable` cards only |
 
 A card with `componentTemplate`, and the fallback card of a card without `component`, contains the [CardTemplate test IDs](./card-template.md#cardtemplate-test-ids-data-testid) (`card-template`, `card-template-title`, `card-template-search`, …). Scope them by the card root.
 
@@ -1356,13 +1558,13 @@ A card with `componentTemplate`, and the fallback card of a card without `compon
 
 ### EditCardsDialog
 
-| Element       | `data-testid`                      | Notes                     |
-| ------------- | ---------------------------------- | ------------------------- |
-| Dialog        | `dashboard-edit-cards-dialog`      |                           |
-| Card row      | `dashboard-edit-cards-row-{id}`    | `id` = `availableCard.id` |
-| Toggle switch | `dashboard-edit-cards-switch-{id}` |                           |
-| Save button   | `dashboard-edit-cards-save-btn`    |                           |
-| Cancel button | `dashboard-edit-cards-cancel-btn`  |                           |
+| Element       | `data-testid`                      | Notes                    |
+| ------------- | ---------------------------------- | ------------------------ |
+| Dialog        | `dashboard-edit-cards-dialog`      |                          |
+| Card row      | `dashboard-edit-cards-row-{id}`    | `id` = catalog card `id` |
+| Toggle switch | `dashboard-edit-cards-switch-{id}` |                          |
+| Save button   | `dashboard-edit-cards-save-btn`    |                          |
+| Cancel button | `dashboard-edit-cards-cancel-btn`  |                          |
 
 ### DiscardChangesDialog
 
