@@ -9,6 +9,17 @@ and [releases](https://github.com/openmfp/webcomponents/releases) for details.
 
 <!-- git-cliff:insert -->
 
+## [3.0.0] - 2026-12-29
+
+### Features
+
+- _(dashboard)_ [**breaking**] One card catalog and a saved layout instead of cards and availableCards (#502)
+
+### Bug Fixes
+
+- _(e2e)_ Expect the z-flow order swap in the drag front card down test (#503)
+- _(dashboard)_ Keep closed dialogs hidden on page load (#483)
+
 ## [2.4.1] - 2026-12-15
 
 ### Features
