@@ -251,6 +251,8 @@ el.addEventListener('saved', (event) => {
 });
 ```
 
+Passing the layout back as `savedLayout` after a save is optional. The dashboard keeps the saved layout until `savedLayout` changes, also when you later reassign `cardCatalog`, `sections` or `i18n`, for example on a language change.
+
 ## 7. On a language change, reassign the configuration only
 
 Reassign `cardCatalog`, and `sections` and `i18n` when they hold texts, built in the new language. Never rebuild the layout from `el.cards`. The layout holds no texts, so it doesn't change, and the user keeps unsaved edits when the language changes during edit mode.
